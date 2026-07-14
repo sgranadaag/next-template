@@ -1,0 +1,8 @@
+@use "../mixins" as *;
+
+.examples-page {
+  &__header {
+    @include flex(row, center, space-between);
+    margin-bottom: var(--spacing-lg);
+  }
+}
