@@ -1,21 +1,14 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ReactElement } from "react";
 
-type ButtonVariant = "primary" | "secondary" | "ghost";
-type ButtonSize = "sm" | "md" | "lg";
+import type { ButtonProps } from "@shared/components/ui/button.types";
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  fullWidth?: boolean;
-};
-
-export function Button({
+const Button = ({
   variant = "primary",
   size = "md",
   fullWidth = false,
   className,
   ...props
-}: ButtonProps) {
+}: ButtonProps): ReactElement => {
   const classes = [
     "btn",
     `btn--${variant}`,
@@ -27,4 +20,6 @@ export function Button({
     .join(" ");
 
   return <button className={classes} {...props} />;
-}
+};
+
+export { Button };

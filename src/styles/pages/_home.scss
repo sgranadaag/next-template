@@ -1,0 +1,16 @@
+@use "../mixins" as *;
+
+.home-page {
+  @include flex(row, center, center);
+  min-height: 100%;
+  text-align: center;
+
+  &__card {
+    width: 480px;
+  }
+
+  &__actions {
+    @include flex(row, center, space-around);
+    margin-top: var(--spacing-lg);
+  }
+}

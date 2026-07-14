@@ -2,10 +2,8 @@
 
 Reusable Next.js microfrontend template. It contains the full architectural
 skeleton used across our microfrontends — config, layered persistence/state
-pattern, UI kit, styling system, testing setup — with **no business logic**.
-The only "feature" in the box is a generic `Example` entity that
-demonstrates the full stack end to end: it exists purely as a pattern to
-copy when you add a real entity.
+pattern, UI kit, styling system, testing setup — with **no business logic**
+and no entities. Add your first entity following the layering below.
 
 ## Stack
 
@@ -25,17 +23,15 @@ cp .env.example .env.local   # point NEXT_PUBLIC_API_URL at your backend
 npm run dev                  # http://localhost:3000
 ```
 
-The app boots at `/`, redirects to `/examples`. Point `NEXT_PUBLIC_API_URL`
-at a backend that implements CRUD endpoints under `/examples` to see it
-fully working, or swap in your own service implementation. This template
-has no auth — add your own if the microfrontend needs one.
+The app boots at `/` with a placeholder home page. Point `NEXT_PUBLIC_API_URL`
+at your backend and add your first entity to see the stack working end to
+end. This template has no auth — add your own if the microfrontend needs one.
 
 ## How to use this as a template for a new microfrontend
 
 1. Copy this folder to the new project's location and rename it in `package.json`.
 2. Update `.env.example` / `.env.local` with the new service's API URL.
-3. Delete the `Example` slice and replace it with your real entity, copying
-   the same layers 1:1:
+3. Add your real entity, one file per layer:
    - `types/<entity>.types.ts`
    - `services/<entity>.service.ts` (extends `ApiCore`)
    - `context/<entity>.context.tsx` (`useReducer` + provider + `use<Entity>Context` hook)

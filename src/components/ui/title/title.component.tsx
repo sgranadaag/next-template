@@ -1,5 +1,9 @@
-import type { HTMLAttributes } from "react";
+import type { ReactElement } from "react";
+import type { TitleProps } from "@shared/components/ui/title.types";
+import { joinClassNames } from "@utils/classNames.util";
 
-export function Title({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h1 className={["title", className].filter(Boolean).join(" ")} {...props} />;
-}
+const Title = ({ className, ...props }: TitleProps): ReactElement => {
+  return <h1 className={joinClassNames("title", className)} {...props} />;
+};
+
+export { Title };

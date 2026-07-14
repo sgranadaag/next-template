@@ -1,5 +1,9 @@
-import type { HTMLAttributes } from "react";
+import type { ReactElement } from "react";
 
-export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+import type { CardProps } from "@shared/components/ui/card.types";
+
+const Card = ({ className, ...props }: CardProps): ReactElement => {
   return <div className={["card", className].filter(Boolean).join(" ")} {...props} />;
-}
+};
+
+export { Card };

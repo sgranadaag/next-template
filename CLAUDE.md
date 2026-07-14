@@ -1,9 +1,10 @@
 # next-core
 
 Reusable Next.js microfrontend **template** — architecture and tooling only,
-no business logic. It's meant to be copied per-microfrontend and extended
-with real entities following the same layering as the included `Example`
-slice. See [README.md](./README.md) for the copy/replicate workflow.
+no business logic, no entities. It's meant to be copied per-microfrontend and
+extended with real entities following the layering in
+[.claude/rules/responsibility-layers.md](.claude/rules/responsibility-layers.md).
+See [README.md](./README.md) for the copy/replicate workflow.
 
 Detailed standards live in `.claude/rules/` — read them before making
 structural changes:
@@ -47,7 +48,7 @@ used mainly for routing/layout, not for Server Component data fetching:
 
 ## Good practices
 
-- Keep this repo free of business logic — the `Example` entity is a pattern to copy, not a feature to build on. Real business logic belongs in the microfrontend created from this template, not here.
+- Keep this repo free of business logic and entities — it's a template, not a feature to build on. Real business logic belongs in the microfrontend created from this template, not here.
 - TypeScript strict mode is on; avoid `any` — use `unknown` + narrowing or a real type at I/O boundaries (API responses, form input).
 - Every new entity gets its own file per layer (types/service/context/hook/schemas) — don't add a second entity's logic into an existing file.
 - `ApiCore` subclasses only describe endpoints and response shapes; no fetch/error-handling logic duplicated in services.
@@ -57,7 +58,7 @@ used mainly for routing/layout, not for Server Component data fetching:
 ## Code review checklist
 
 - New entity added without following the type → service → context → hook → schema → page layering?
-- A component calling `fetch`/`exampleService`-style calls directly instead of going through its hook/context?
+- A component calling `fetch`/a service directly instead of going through its hook/context?
 - Business logic (domain rules, calculations, real data) leaking into this template repo?
 - Missing loading/error handling in a new context action?
 - Form/table built by hand instead of `FormBuilder`/`DataTable` + a schema?

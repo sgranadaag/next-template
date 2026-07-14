@@ -1,25 +1,19 @@
 import { API_BASE_URL } from "@constants/api.constants";
 import { ApiError } from "@errors/api.error";
+import type { RequestInitWithBody } from "@shared/core/requestInit.types";
+import { buildUrl } from "@utils/url.util";
 
-type RequestInitWithBody = RequestInit & { body?: BodyInit | null };
-
-/**
- * Base HTTP client every domain service extends.
- * Centralizes base URL and error handling so services only need to
- * describe endpoints and response shapes.
- */
 export class ApiCore {
-  protected baseUrl: string = API_BASE_URL;
+  protected readonly baseUrl: string;
+
+  constructor(baseUrl = API_BASE_URL) {
+    this.baseUrl = baseUrl;
+  }
 
   protected async request<T>(endpoint: string, init: RequestInitWithBody = {}): Promise<T> {
-    const headers: HeadersInit = {
-      "Content-Type": "application/json",
-      ...init.headers,
-    };
-
     const response = await fetch(`${this.baseUrl}${endpoint}`, {
       ...init,
-      headers,
+      headers: this.buildHeaders(init.headers),
     });
 
     if (!response.ok) {
@@ -34,8 +28,12 @@ export class ApiCore {
     return response.json() as Promise<T>;
   }
 
-  protected get<T>(endpoint: string, init?: RequestInitWithBody): Promise<T> {
-    return this.request<T>(endpoint, { ...init, method: "GET" });
+  protected get<T>(
+    endpoint: string,
+    params?: Record<string, string | number>,
+    init?: RequestInitWithBody,
+  ): Promise<T> {
+    return this.request<T>(buildUrl(endpoint, params), { ...init, method: "GET" });
   }
 
   protected post<T>(endpoint: string, body?: unknown, init?: RequestInitWithBody): Promise<T> {
@@ -64,5 +62,12 @@ export class ApiCore {
 
   protected delete<T>(endpoint: string, init?: RequestInitWithBody): Promise<T> {
     return this.request<T>(endpoint, { ...init, method: "DELETE" });
+  }
+
+  private buildHeaders(headers?: HeadersInit): HeadersInit {
+    return {
+      "Content-Type": "application/json",
+      ...headers,
+    };
   }
 }
