@@ -3,25 +3,19 @@
 import { useEffect } from "react";
 import { useParams } from "next/navigation";
 
-import { GET_CHARACTER_DETAIL } from "@actions/example.action";
 import { Card } from "@components/ui/card/card.component";
 import { Spinner } from "@components/ui/spinner/spinner.component";
 import { Title } from "@components/ui/title/title.component";
-import { errorSelector, loadingSelector, selectedCharacterSelector } from "@selectors/example.selector";
-import { useSelector } from "react-redux";
-import { useAppDispatch } from "@store";
+import { useExampleContext } from "@context/example.context";
 
 const ExampleDetail = () => {
   const { character: id } = useParams<{ character: string }>();
-  const dispatch = useAppDispatch();
-  const character = useSelector(selectedCharacterSelector);
-  const isLoading = useSelector(loadingSelector);
-  const error = useSelector(errorSelector);
+  const { selectedCharacter: character, loading: isLoading, error, fetchCharacterDetail } = useExampleContext();
 
   useEffect(() => {
     if (!isLoading || id != String(character?.id))
-      dispatch(GET_CHARACTER_DETAIL(id));
-  }, [dispatch, id]);
+      fetchCharacterDetail(id);
+  }, [fetchCharacterDetail, id]);
 
   return (
     <div className="example-detail">

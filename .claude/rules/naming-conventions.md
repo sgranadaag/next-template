@@ -6,36 +6,36 @@ file, and never drop the suffix.
 | Suffix | Folder | Example |
 | --- | --- | --- |
 | `.component.tsx` | `components/**` | `button.component.tsx` |
-| `.action.ts` | `actions/` | `example.action.ts` |
-| `.selector.ts` | `selectors/` | `example.selector.ts` |
-| `.slice.ts` | `slices/` | `example.slice.ts` |
+| `.context.tsx` | `context/` | `example.context.tsx` — the provider component and the `use<Entity>Context` hook only |
+| `.reducer.ts` | `reducers/` | `example.reducer.ts` — the `useReducer` reducer function and its `initialState`, nothing else |
 | `.config.ts` | `config/api/` | `example.config.ts` |
-| `.constant.ts` | `constants/slices/` (or other `constants/` subfolders) | `example.constant.ts` |
-| `.types.ts` | `types/**` (mirrors the source tree) | `character.types.ts`, `requestInit.types.ts` |
+| `.constant.ts` | `constants/` | `api.constants.ts` |
+| `.types.ts` | `types/**` (mirrors the source tree) | `character.types.ts`, `requestInit.types.ts`, `types/context/example.types.ts` |
 | `.util.ts` | `utils/` | `url.util.ts` |
 | `.error.ts` | `errors/` | `api.error.ts` |
 | `.schema.ts` / `.schema.tsx` | `schemas/<entity>/` | reserved for form/table schemas — use `.tsx` only if it contains JSX |
-| `.test.ts` / `.test.tsx` | `__tests__/**` (mirrors source path) | `example.slice.test.ts` |
+| `.test.ts` / `.test.tsx` | `__tests__/**` (mirrors source path) | `example.context.test.tsx`, `example.reducer.test.ts` |
 
 Casing:
 
 - **Component folders**: `camelCase` (first letter lowercase, e.g. `components/ui/button/`), file inside is `camelCase` + `.component.tsx` (e.g. `button.component.tsx`).
-- **Everything else** (actions, selectors, slices, config, constants, utils, types): `camelCase` file name.
-- **React component/function names**: `PascalCase` (`Button`, `Title`). Hooks are the exception — `camelCase` starting with `use` (`useAppDispatch`).
-- **Entity naming**: singular for `types/services/<entity>/`, `config/api/`, `actions/`, `selectors/`, `slices/`, `constants/slices/` — the route/plural is only used for URL and list-page wording.
+- **Everything else** (context, reducers, config, constants, utils, types): `camelCase` file name.
+- **React component/function names**: `PascalCase` (`Button`, `Title`). Hooks are the exception — `camelCase` starting with `use` (`useExampleContext`).
+- **Entity naming**: singular for `types/<entity>/`, `config/api/`, `context/`, `reducers/` — the route/plural is only used for URL and list-page wording.
 
-Redux naming:
+Context naming:
 
-- Async thunks (`createAsyncThunk`) and synchronous slice reducers are named in `SCREAMING_SNAKE_CASE` (`GET_CHARACTERS`, `GET_CHARACTER_DETAIL`, `CLEAR_SELECTED_CHARACTER`) — this is a deliberate departure from typical camelCase action-creator naming, kept consistent across every entity.
-- A thunk's type string is never inlined in the action file — it comes from a constant in `constants/slices/<entity>.constant.ts` (`GET_CHARACTERS_ACTION = \`${SLICE_NAME}/GET_CHARACTERS\``).
-- Selectors are `camelCase` and suffixed `Selector` (`charactersSelector`, `loadingSelector`, `selectedCharacterSelector`). Derived/computed selectors use `createSelector` and follow the same suffix (`characterDetailSelector`).
-- Interfaces that describe a structural *contract* something must conform to (API config shape, request options, Redux state shape) are prefixed `I` (`IApiConfig`, `IApiOptions`, `IExampleState`). Plain domain data types and component props are **not** prefixed (`Character`, `ButtonProps`) — the `I` prefix signals "shape of a system, not a record."
+- Each entity's state layer is split across exactly three files: `context/<entity>.context.tsx` (provider + `use<Entity>Context` hook), `reducers/<entity>.reducer.ts` (the reducer + `initialState`), and `types/context/<entity>.types.ts` (the action union, the `I<Entity>Context` interface, and the action-type enum) — no Redux, no separate actions/selectors/slices files.
+- Action types are a `PascalCase`-named enum (`EXAMPLE_ACTIONS`) whose members are `SCREAMING_SNAKE_CASE` (`FETCH_START`, `FETCH_CHARACTERS_SUCCESS`, `CLEAR_SELECTED_CHARACTER`) — a naming style carried over from the previous Redux action types. The reducer switches on `action.type` using these enum members, never raw string literals.
+- Async operations exposed by the context are `camelCase` verbs (`fetchCharacters`, `fetchCharacterDetail`, `clearSelectedCharacter`) — never expose the raw `dispatch` from a provider.
+- `use<Entity>Context` throws if called outside its provider — don't return `undefined` and let callers guard against it themselves.
+- Interfaces that describe a structural *contract* something must conform to (API config shape, request options, context state shape) are prefixed `I` (`IApiConfig`, `IApiOptions`, `IExampleState`, `IExampleContext`). Plain domain data types and component props are **not** prefixed (`Character`, `ButtonProps`) — the `I` prefix signals "shape of a system, not a record."
 
 Export pattern:
 
-- Slices default-export the reducer (`export default exampleSlice.reducer`) and named-export their synchronous local reducers (`export const { CLEAR_SELECTED_CHARACTER } = exampleSlice.actions`). Register every slice's reducer in `slices/index.ts` as a named export matching the state key (`export { default as example } from "./example.slice"`).
-- Actions export each thunk directly by its `SCREAMING_SNAKE_CASE` name — no default export, no grouping object.
-- Selectors export one plain arrow function per top-level state field, plus any `createSelector`-memoized derived selectors — never export the raw state slice for a component to destructure itself.
+- `context/<entity>.context.tsx` named-exports the provider and the hook only (`export { ExampleProvider, useExampleContext }`).
+- `reducers/<entity>.reducer.ts` named-exports the reducer function and `initialState`; nothing else lives in this file.
+- `types/context/<entity>.types.ts` named-exports the action union type, the `I<Entity>Context` interface, and the action enum.
 - Components in `components/**` (`.component.tsx`) are `const` arrow functions with an explicit `ReactElement` return type, exported as named exports at the bottom of the file (not inline on the declaration):
 
   ```tsx

@@ -1,31 +1,20 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 
-import { GET_CHARACTERS } from "@actions/example.action";
 import { Card } from "@components/ui/card/card.component";
 import { Spinner } from "@components/ui/spinner/spinner.component";
 import { Title } from "@components/ui/title/title.component";
-import { charactersSelector, errorSelector, loadingSelector } from "@selectors/example.selector";
-import { useSelector } from "react-redux";
-import { useAppDispatch } from "@store";
-import { CLEAR_SELECTED_CHARACTER } from "@slices/example.slice";
+import { useExampleContext } from "@context/example.context";
 
 const Example = () => {
-  const dispatch = useAppDispatch();
-  const characters = useSelector(charactersSelector);
-  const isLoading = useSelector(loadingSelector);
-  const error = useSelector(errorSelector);
-
-  const clearSelectedCharacter = useCallback(() => {
-    dispatch(CLEAR_SELECTED_CHARACTER())
-  }, [])
+  const { characters, loading: isLoading, error, fetchCharacters, clearSelectedCharacter } = useExampleContext();
 
   useEffect(() => {
     if (!isLoading && characters.length == 0)
-      dispatch(GET_CHARACTERS());
-  }, [dispatch]);
+      fetchCharacters();
+  }, [fetchCharacters]);
 
   return (
     <div className="example">

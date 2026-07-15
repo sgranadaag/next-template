@@ -1,11 +1,16 @@
 "use client";
 
 import type { ReactElement, ReactNode } from "react";
-import { Provider } from "react-redux";
-import { store } from "@store";
+import { ExampleProvider } from "@context/example.context";
+
+const PROVIDERS_REGISTER = [ExampleProvider];
 
 const Providers = ({ children }: { children: ReactNode }): ReactElement => {
-  return <Provider store={store}>{children}</Provider>;
+  return PROVIDERS_REGISTER.reduceRight<ReactElement>(
+    (acc, Provider) =>
+      <Provider>{acc}</Provider>,
+    <>{children}</>
+  );
 };
 
 export { Providers };

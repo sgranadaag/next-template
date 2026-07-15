@@ -42,17 +42,11 @@
       "@errors/*": [
         "./src/errors/*"
       ],
-      "@store": [
-        "./src/store.ts"
+      "@context/*": [
+        "./src/context/*"
       ],
-      "@slices/*": [
-        "./src/slices/*"
-      ],
-      "@actions/*": [
-        "./src/actions/*"
-      ],
-      "@selectors/*": [
-        "./src/selectors/*"
+      "@reducers/*": [
+        "./src/reducers/*"
       ]
     },
     "plugins": [
