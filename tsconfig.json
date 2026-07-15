@@ -47,6 +47,9 @@
       ],
       "@reducers/*": [
         "./src/reducers/*"
+      ],
+      "@hooks/*": [
+        "./src/hooks/*"
       ]
     },
     "plugins": [

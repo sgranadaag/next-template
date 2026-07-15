@@ -1,58 +1,112 @@
-# State layer: Redux Toolkit (`stable/redux`)
+# State layer: React Context + `useReducer` (`stable/context`)
 
 This is the **one rules file that differs between `stable/*` branches**.
 [[folder-structure]], [[naming-conventions]], [[responsibility-layers]], and
 [[testing]] describe the state layer only in the abstract, as a pluggable
 concept with a fixed public contract; this file fills in the concrete shape
 for this branch. A branch built on a different state manager (e.g.
-`stable/context`, using React Context + `useReducer`) replaces only this
-file — every other rules file stays byte-for-byte the same, because the
-pipeline in [[responsibility-layers]] doesn't change, only what implements
-one box in it.
+`stable/redux`, using Redux Toolkit) replaces only this file — every other
+rules file stays byte-for-byte the same, because the pipeline in
+[[responsibility-layers]] doesn't change, only what implements one box in it.
 
 ## Files per entity
 
-Redux Toolkit (`@reduxjs/toolkit` + `react-redux`) owns all domain state.
-One entity's state layer is four files, plus one store file shared by every
-entity:
+React Context + `useReducer` owns all domain state — no Redux, no
+Zustand, no custom data-fetching hooks layer. One entity's state layer is
+exactly three files, and there is no shared store file (each entity's
+provider is independent):
 
 | File | Suffix | Responsibility |
 | --- | --- | --- |
-| `actions/<x>.action.ts` | `.action.ts` | `createAsyncThunk`s that call `core/api.core.ts`'s `request()`, passing the entity's `config/api/<x>.config.ts` config and an endpoint key |
-| `slices/<x>.slice.ts` | `.slice.ts` | Owns the domain's state via `createSlice`; reacts to its own thunks' `fulfilled` via `extraReducers` `.addCase`, and to loading/error via the generic `isPending`/`isFulfilled`/`isRejected` matchers |
-| `selectors/<x>.selector.ts` | `.selector.ts` | Reads slice state back out; `createSelector` for anything derived/computed |
-| `constants/slices/<x>.constant.ts` | `.constant.ts` | `SLICE_NAME` + action-type strings, so a thunk's type string is never inlined in the action file |
-| `store.ts` (once, shared) | — | `configureStore`, `RootState`/`AppDispatch` types, the typed `useAppDispatch` hook |
+| `context/<x>.context.tsx` | `.context.tsx` | Holds the `useReducer` call; exposes `camelCase` async functions (`fetchX`, `fetchXDetail`, `clearX`) that call `core/api.core.ts`'s `request()` with the entity's `config/api/<x>.config.ts` config, dispatching on start/success/error; exports the `<Entity>Provider` component and the `use<Entity>Context` hook — nothing else |
+| `reducers/<x>.reducer.ts` | `.reducer.ts` | The pure reducer function + `initialState` for the entity, switching on the action-type enum from `types/context/<x>.types.ts` — no side effects, no `request`/`fetch` |
+| `types/context/<x>.types.ts` | `.types.ts` (in `types/context/`, not `types/<entity>/`) | Declares the action-type enum (`<X>_ACTIONS`), the discriminated action union (`I<X>Action`, built from `IAction`), and the `I<Entity>Context` interface (`I<Entity>State` + the exposed action functions) |
+| `types/context/context.types.ts` (once, shared) | `.types.ts` | The generic `IAction<TType, TPayload>` contract every entity's action union is built from — not per-entity, despite living in the same folder as each `<entity>.types.ts` |
 
-Register every new slice's reducer in `slices/index.ts` as a named export
-matching the state key (`export { default as example } from "./example.slice"`).
-`app/providers.tsx` wraps the tree once in `<Provider store={store}>`.
+`app/providers.tsx` composes every entity's provider once via a flat
+`PROVIDERS_REGISTER` array reduced with `reduceRight` — adding a new
+entity's provider is a one-line addition to that array, never new nested
+JSX.
+
+## Shared hook: `useAsyncDispatch`
+
+Every entity's `fetch*` actions follow the same shape: dispatch a start
+action, run an async call, dispatch a success action with its result, or
+dispatch the entity's error action on failure. That dance lives in exactly
+one place — `src/hooks/useAsyncDispatch.hook.ts` (aliased `@hooks/*`) —
+instead of being re-typed per entity per action:
+
+```ts
+const runFetch = useAsyncDispatch<IExampleAction>(
+  { type: EXAMPLE_ACTIONS.FETCH_START },
+  { type: EXAMPLE_ACTIONS.FETCH_ERROR },
+  dispatch
+);
+
+const fetchCharacters = useCallback(
+  () => runFetch(EXAMPLE_ACTIONS.FETCH_CHARACTERS_SUCCESS, () => request<...>(...)),
+  [runFetch]
+);
+```
+
+`useAsyncDispatch<TAction>(startAction, errorAction, dispatch)` takes the
+entity's start action and error action — both typed as `IAction<TAction["type"]>`
+(the shared no-payload shape, so no dummy `payload` is needed even though
+the entity's real `FETCH_ERROR` action carries one — only `errorAction.type`
+is ever read; the real error message is computed per-call from whatever the
+fetcher throws) — and its `dispatch`, and returns a generic
+`runFetch(successType, fetcher)` function. Any entity's action union can be
+plugged in here polymorphically, since the hook only depends on the shared
+`IAction` contract, never a concrete entity's type. Every `context/<x>.context.tsx`
+should build its `fetch*` actions on top of this instead of hand-rolling the
+start/try/success/catch/error sequence again. This is the one piece of the
+state layer that lives outside `context/`, `reducers/`, and `types/context/`,
+because it's genuinely cross-entity rather than per-entity.
+
+## Shared type: `IAction<TType, TPayload>`
+
+`types/context/context.types.ts` exports the one contract every entity's
+action union builds its members from — `IAction<Type>` for a no-payload
+action, `IAction<Type, Payload>` for one that carries data:
+
+```ts
+export type IExampleAction =
+  | IAction<EXAMPLE_ACTIONS.FETCH_START>
+  | IAction<EXAMPLE_ACTIONS.FETCH_CHARACTERS_SUCCESS, Character[]>
+  | IAction<EXAMPLE_ACTIONS.FETCH_ERROR, string>;
+```
+
+instead of hand-writing `{ type: X }` / `{ type: X; payload: Y }` per member.
+A new entity's `types/context/<x>.types.ts` should import `IAction` from
+`@shared/context/context.types` rather than redefining the shape.
 
 ## Public interface (what [[responsibility-layers]] calls "the state layer's public interface")
 
-- **Read**: `useSelector(selector)`, with a selector imported from `selectors/<x>.selector.ts`.
-- **Write**: `useAppDispatch()` (never the untyped `useDispatch` from `react-redux`) + a thunk from `actions/<x>.action.ts`, or a local synchronous action exported from the slice.
-- Pages/components never import from `slices/` directly, never construct an action-type string by hand, and never touch `store.ts` beyond the `useAppDispatch`/`useSelector` pair.
+- **Read + write, both**: `use<Entity>Context()` — a single hook per entity that returns the current state spread together with its action functions (`{ ...state, fetchX, fetchXDetail, clearX }`).
+- `use<Entity>Context` throws if called outside its provider — it never returns `undefined` and lets the caller guard against it.
+- Pages/components never import from `reducers/` or `types/context/` directly, never call `useReducer`/`useContext` themselves for this entity's state, and never see the raw `dispatch` — only the named action functions the context exposes.
 
 ## Naming (extends [[naming-conventions]])
 
-- Async thunks and synchronous slice reducers: `SCREAMING_SNAKE_CASE` (`GET_CHARACTERS`, `GET_CHARACTER_DETAIL`, `CLEAR_SELECTED_CHARACTER`) — a deliberate departure from typical camelCase action-creator naming, kept consistent across every entity.
-- Selectors: `camelCase`, suffixed `Selector` (`charactersSelector`, `loadingSelector`, `selectedCharacterSelector`). Derived/computed selectors use `createSelector` and follow the same suffix (`characterDetailSelector`).
-- State-shape interfaces are prefixed `I` (`IExampleState`), per [[naming-conventions]]'s general rule.
+- Each entity gets exactly one `context/<entity>.context.tsx`, one `reducers/<entity>.reducer.ts`, and one `types/context/<entity>.types.ts` — no separate files for individual actions or selectors.
+- The action-type enum is `PascalCase`-named (`EXAMPLE_ACTIONS`) with `SCREAMING_SNAKE_CASE` members (`FETCH_START`, `FETCH_CHARACTERS_SUCCESS`, `CLEAR_SELECTED_CHARACTER`) — a naming style carried over from this template's prior Redux action types. The reducer switches on `action.type` using these enum members, never raw string literals.
+- Async operations exposed by the context are `camelCase` verbs (`fetchCharacters`, `fetchCharacterDetail`, `clearSelectedCharacter`).
+- State-shape and context-shape interfaces are prefixed `I` (`IExampleState`, `IExampleContext`), per [[naming-conventions]]'s general rule — this branch also applies the prefix to the action union itself (`IExampleAction`), since it describes a structural contract (the discriminated union every dispatched action must conform to), not a plain data record.
 
 ## Export pattern
 
-- Slices default-export the reducer (`export default exampleSlice.reducer`) and named-export their synchronous local reducers (`export const { CLEAR_SELECTED_CHARACTER } = exampleSlice.actions`).
-- Actions export each thunk directly by its `SCREAMING_SNAKE_CASE` name — no default export, no grouping object.
-- Selectors export one plain arrow function per top-level state field, plus any `createSelector`-memoized derived selectors — never export the raw state slice for a component to destructure itself.
+- `context/<entity>.context.tsx` named-exports the provider and the hook only (`export { ExampleProvider, useExampleContext }`) — the reducer, initial state, and action types stay out of this file entirely.
+- `reducers/<entity>.reducer.ts` named-exports the reducer function and `initialState`; nothing else lives in this file.
+- `types/context/<entity>.types.ts` named-exports the action enum, the action union type, and the `I<Entity>Context` interface.
+- `app/providers.tsx` named-exports `Providers` only; `PROVIDERS_REGISTER` stays module-private.
 
 ## Testing (extends [[testing]])
 
-- `slices/<x>.slice.ts`: call the default-exported reducer directly with plain action objects — no store needed. Cover the initial state, each `extraReducers` `.addCase` (thunk `.fulfilled`), the generic `isPending`/`isFulfilled`/`isRejected` matcher behavior, and any local synchronous reducers.
-- `selectors/<x>.selector.ts`: build a minimal fake `RootState` object and assert each plain selector reads the right field; assert memoized (`createSelector`) selectors against both a populated and an empty/null state.
-- `actions/<x>.action.ts`: `jest.mock("@core/api.core")` and assert each thunk calls `request` with the expected config/method/endpoint-key/options, by invoking the thunk directly as `thunk()(dispatch, getState, undefined)` — no real store required.
-- Every new entity gets: an actions test, a slice test, and a selectors test.
+- `reducers/<x>.reducer.ts` (`__tests__/reducers/<x>.reducer.test.ts`): call the reducer directly with plain action objects — no provider needed. Cover the initial state, every action in the entity's action union (loading/error toggling included), and the default branch returning the same state reference for an unrecognized action.
+- `context/<x>.context.tsx` (`__tests__/context/<x>.context.test.tsx`): use `renderHook` from `@testing-library/react` with `wrapper: <XProvider>{children}</XProvider>`, mocking `global.fetch` the same way as the `core/api.core.ts` tests. Cover: the hook throwing when called outside its provider, the initial state, each exposed action's success path, the shared error path, and any synchronous "clear"-style action.
+- `hooks/useAsyncDispatch.hook.ts` (`__tests__/hooks/useAsyncDispatch.hook.test.ts`): test in isolation with a `jest.fn()` dispatch and a minimal fake action union — don't route this through a real entity's context. Cover: start action dispatched first, success action dispatched with the fetcher's resolved payload, error action dispatched with a thrown `Error`'s message, and the generic fallback message for a non-`Error` throw.
+- Every new entity gets: a reducer test and a context test, following the patterns above. `useAsyncDispatch` itself only needs one test suite, shared by every entity that uses it.
 
 ## Path aliases (this branch only)
 
-`@store` → `src/store.ts`, `@slices/*` → `src/slices/*`, `@actions/*` → `src/actions/*`, `@selectors/*` → `src/selectors/*`. These four are the only aliases that would need to change if this branch's state manager changed — every other alias in `tsconfig.json`/`jest.config.ts` is shared with every branch. Keep `tsconfig.json`'s `paths` and `jest.config.ts`'s `moduleNameMapper` in sync — see [[folder-structure]].
+`@context/*` → `src/context/*`, `@reducers/*` → `src/reducers/*`, `@hooks/*` → `src/hooks/*`. These are the only aliases that would need to change if this branch's state manager changed — every other alias in `tsconfig.json`/`jest.config.ts` is shared with every branch. Note that `types/context/<entity>.types.ts` still resolves through the shared `@shared/*` → `src/types/*` alias, not a dedicated one. Keep `tsconfig.json`'s `paths` and `jest.config.ts`'s `moduleNameMapper` in sync — see [[folder-structure]].

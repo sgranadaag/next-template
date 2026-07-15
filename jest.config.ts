@@ -15,6 +15,7 @@ const config: Config = {
     "^@errors/(.*)$": "<rootDir>/src/errors/$1",
     "^@context/(.*)$": "<rootDir>/src/context/$1",
     "^@reducers/(.*)$": "<rootDir>/src/reducers/$1",
+    "^@hooks/(.*)$": "<rootDir>/src/hooks/$1",
   },
   testMatch: ["**/__tests__/**/*.test.{ts,tsx}"],
   coverageProvider: "v8",

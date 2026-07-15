@@ -1,4 +1,5 @@
 import { Character, IExampleState } from "@shared/example/example.types";
+import type { IAction } from "@shared/context/context.types";
 
 export enum EXAMPLE_ACTIONS {
     FETCH_START = "FETCH_START",
@@ -9,11 +10,11 @@ export enum EXAMPLE_ACTIONS {
 }
 
 export type IExampleAction =
-    | { type: EXAMPLE_ACTIONS.FETCH_START }
-    | { type: EXAMPLE_ACTIONS.FETCH_CHARACTERS_SUCCESS; payload: Character[] }
-    | { type: EXAMPLE_ACTIONS.FETCH_CHARACTER_DETAIL_SUCCESS; payload: Character }
-    | { type: EXAMPLE_ACTIONS.FETCH_ERROR; payload: string }
-    | { type: EXAMPLE_ACTIONS.CLEAR_SELECTED_CHARACTER };
+    | IAction<EXAMPLE_ACTIONS.FETCH_START>
+    | IAction<EXAMPLE_ACTIONS.FETCH_CHARACTERS_SUCCESS, Character[]>
+    | IAction<EXAMPLE_ACTIONS.FETCH_CHARACTER_DETAIL_SUCCESS, Character>
+    | IAction<EXAMPLE_ACTIONS.FETCH_ERROR, string>
+    | IAction<EXAMPLE_ACTIONS.CLEAR_SELECTED_CHARACTER>;
 
 export interface IExampleContext extends IExampleState {
     fetchCharacters: () => Promise<void>;

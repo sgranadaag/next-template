@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useMemo, useReducer, type React
 
 import { EXAMPLE_CONFIG } from "@config/api/example.config";
 import { request } from "@core/api.core";
+import { useAsyncDispatch } from "@hooks/useAsyncDispatch.hook";
 import type { Character, CharacterListResponse } from "@shared/example/example.types";
 import { exampleReducer, initialState } from "@reducers/example.reducer";
 import { EXAMPLE_ACTIONS, type IExampleContext } from "@shared/context/example.types";
@@ -12,29 +13,28 @@ const ExampleContext = createContext<IExampleContext | undefined>(undefined);
 
 const ExampleProvider = ({ children }: { children: ReactNode }): ReactElement => {
   const [state, dispatch] = useReducer(exampleReducer, initialState);
+  const runFetch = useAsyncDispatch(
+    { type: EXAMPLE_ACTIONS.FETCH_START },
+    { type: EXAMPLE_ACTIONS.FETCH_ERROR },
+    dispatch
+  );
 
-  const fetchCharacters = useCallback(async () => {
-    dispatch({ type: EXAMPLE_ACTIONS.FETCH_START });
-    try {
-      const response = await request<CharacterListResponse>(EXAMPLE_CONFIG, "get", "characters");
-      dispatch({ type: EXAMPLE_ACTIONS.FETCH_CHARACTERS_SUCCESS, payload: response.results });
-    } catch (error) {
-      dispatch({ type: EXAMPLE_ACTIONS.FETCH_ERROR, payload: error instanceof Error ? error.message : "Something went wrong" });
-    }
-  }, []);
+  const fetchCharacters = useCallback(
+    () =>
+      runFetch(EXAMPLE_ACTIONS.FETCH_CHARACTERS_SUCCESS, async () => {
+        const response = await request<CharacterListResponse>(EXAMPLE_CONFIG, "get", "characters");
+        return response.results;
+      }),
+    [runFetch]
+  );
 
-  const fetchCharacterDetail = useCallback(async (id: string) => {
-    dispatch({ type: EXAMPLE_ACTIONS.FETCH_START });
-    try {
-      const character = await request<Character>(EXAMPLE_CONFIG, "get", "characterById", {
-        isQueryString: true,
-        params: { id },
-      });
-      dispatch({ type: EXAMPLE_ACTIONS.FETCH_CHARACTER_DETAIL_SUCCESS, payload: character });
-    } catch (error) {
-      dispatch({ type: EXAMPLE_ACTIONS.FETCH_ERROR, payload: error instanceof Error ? error.message : "Something went wrong" });
-    }
-  }, []);
+  const fetchCharacterDetail = useCallback(
+    (id: string) =>
+      runFetch(EXAMPLE_ACTIONS.FETCH_CHARACTER_DETAIL_SUCCESS, () =>
+        request<Character>(EXAMPLE_CONFIG, "get", "characterById", { isQueryString: true, params: { id } })
+      ),
+    [runFetch]
+  );
 
   const clearSelectedCharacter = useCallback(() => {
     dispatch({ type: EXAMPLE_ACTIONS.CLEAR_SELECTED_CHARACTER });
@@ -45,7 +45,7 @@ const ExampleProvider = ({ children }: { children: ReactNode }): ReactElement =>
       ...state,
       fetchCharacters,
       fetchCharacterDetail,
-      clearSelectedCharacter
+      clearSelectedCharacter,
     }),
     [state, fetchCharacters, fetchCharacterDetail, clearSelectedCharacter]
   );
