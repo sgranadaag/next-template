@@ -15,8 +15,6 @@
   "dependencies": {
     "@reduxjs/toolkit": "^2.12.0",
     "next": "^16.1.7",
-    "ramda": "^0.32.0",
-    "ramda-adjunct": "^6.1.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "react-redux": "^9.3.0",
@@ -29,7 +27,6 @@
     "@testing-library/user-event": "^14.6.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^20",
-    "@types/ramda": "^0.32.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
