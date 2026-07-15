@@ -37,3 +37,10 @@ export interface CharacterListResponse {
   info: CharacterListInfo;
   results: Character[];
 }
+
+export interface IExampleState {
+  characters: Character[];
+  selectedCharacter: Character | null;
+  loading: boolean;
+  error: string | null;
+}

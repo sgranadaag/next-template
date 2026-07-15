@@ -1,18 +1,31 @@
 "use client";
 
+import { useEffect } from "react";
 import { useParams } from "next/navigation";
 
+import { GET_CHARACTER_DETAIL } from "@actions/example.action";
 import { Card } from "@components/ui/card/card.component";
+import { Spinner } from "@components/ui/spinner/spinner.component";
 import { Title } from "@components/ui/title/title.component";
-import { useCharacter } from "@hooks/useCharacter.hook";
+import { errorSelector, loadingSelector, selectedCharacterSelector } from "@selectors/example.selector";
+import { useSelector } from "react-redux";
+import { useAppDispatch } from "@store";
 
 const ExampleDetail = () => {
   const { character: id } = useParams<{ character: string }>();
-  const { character, isLoading, error } = useCharacter(id);
+  const dispatch = useAppDispatch();
+  const character = useSelector(selectedCharacterSelector);
+  const isLoading = useSelector(loadingSelector);
+  const error = useSelector(errorSelector);
+
+  useEffect(() => {
+    if (!isLoading || id != String(character?.id))
+      dispatch(GET_CHARACTER_DETAIL(id));
+  }, [dispatch, id]);
 
   return (
     <div className="example-detail">
-      {isLoading && <p>Loading...</p>}
+      {isLoading && <Spinner />}
       {error && <p>{error}</p>}
 
       {character && (

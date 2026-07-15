@@ -21,17 +21,8 @@
       "@components/*": [
         "./src/components/*"
       ],
-      "@hooks/*": [
-        "./src/hooks/*"
-      ],
       "@schemas/*": [
         "./src/schemas/*"
-      ],
-      "@services/*": [
-        "./src/services/*"
-      ],
-      "@context/*": [
-        "./src/context/*"
       ],
       "@shared/*": [
         "./src/types/*"
@@ -42,11 +33,26 @@
       "@constants/*": [
         "./src/constants/*"
       ],
+      "@config/*": [
+        "./src/config/*"
+      ],
       "@core/*": [
         "./src/core/*"
       ],
       "@errors/*": [
         "./src/errors/*"
+      ],
+      "@store": [
+        "./src/store.ts"
+      ],
+      "@slices/*": [
+        "./src/slices/*"
+      ],
+      "@actions/*": [
+        "./src/actions/*"
+      ],
+      "@selectors/*": [
+        "./src/selectors/*"
       ]
     },
     "plugins": [

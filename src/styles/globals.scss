@@ -1,10 +1,6 @@
 @use "variables";
 @use "reset";
 
-@use "components/button";
-@use "components/card";
-@use "components/title";
+@use "components";
 
-@use "pages/home";
-@use "pages/example";
-@use "pages/exampleDetail";
+@use "pages";
