@@ -1,28 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
-import { useParams } from "next/navigation";
-
-import { GET_CHARACTER_DETAIL } from "@actions/example.action";
 import { Card } from "@components/ui/card/card.component";
 import { Spinner } from "@components/ui/spinner/spinner.component";
 import { Title } from "@components/ui/title/title.component";
-import { errorSelector, loadingSelector, selectedCharacterSelector } from "@selectors/example.selector";
-import { useSelector } from "react-redux";
-import { useAppDispatch } from "@store";
+import type { Character } from "@shared/example/example.types";
+
+// This branch has no state manager wired up. A forked stable/* branch reads
+// these values from its state layer's public interface instead (e.g.
+// `useSelector(selectedCharacterSelector)` for Redux), dispatching a fetch
+// keyed off the `character` route param (`useParams<{ character: string }>()`
+// from "next/navigation") — see .claude/rules/state-layer.md for the contract.
+const character = null as Character | null;
+const isLoading = false;
+const error = null as string | null;
 
 const ExampleDetail = () => {
-  const { character: id } = useParams<{ character: string }>();
-  const dispatch = useAppDispatch();
-  const character = useSelector(selectedCharacterSelector);
-  const isLoading = useSelector(loadingSelector);
-  const error = useSelector(errorSelector);
-
-  useEffect(() => {
-    if (!isLoading || id != String(character?.id))
-      dispatch(GET_CHARACTER_DETAIL(id));
-  }, [dispatch, id]);
-
   return (
     <div className="example-detail">
       {isLoading && <Spinner />}

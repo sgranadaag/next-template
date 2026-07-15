@@ -1,32 +1,22 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
 import Link from "next/link";
 
-import { GET_CHARACTERS } from "@actions/example.action";
 import { Card } from "@components/ui/card/card.component";
 import { Spinner } from "@components/ui/spinner/spinner.component";
 import { Title } from "@components/ui/title/title.component";
-import { charactersSelector, errorSelector, loadingSelector } from "@selectors/example.selector";
-import { useSelector } from "react-redux";
-import { useAppDispatch } from "@store";
-import { CLEAR_SELECTED_CHARACTER } from "@slices/example.slice";
+import type { Character } from "@shared/example/example.types";
+
+// This branch has no state manager wired up. A forked stable/* branch reads
+// these values from its state layer's public interface instead (e.g.
+// `useSelector(charactersSelector)` for Redux) — see
+// .claude/rules/state-layer.md for the contract and
+// @actions/@config/api/example.config.ts for the request this should trigger.
+const characters: Character[] = [];
+const isLoading = false;
+const error = null as string | null;
 
 const Example = () => {
-  const dispatch = useAppDispatch();
-  const characters = useSelector(charactersSelector);
-  const isLoading = useSelector(loadingSelector);
-  const error = useSelector(errorSelector);
-
-  const clearSelectedCharacter = useCallback(() => {
-    dispatch(CLEAR_SELECTED_CHARACTER())
-  }, [])
-
-  useEffect(() => {
-    if (!isLoading && characters.length == 0)
-      dispatch(GET_CHARACTERS());
-  }, [dispatch]);
-
   return (
     <div className="example">
       <Title>Soy el ejemplo</Title>
@@ -36,7 +26,7 @@ const Example = () => {
 
       <div className="example__grid">
         {characters.map((character) => (
-          <Link key={character.id} href={`/example/${character.id}`} onClick={clearSelectedCharacter}>
+          <Link key={character.id} href={`/example/${character.id}`}>
             <Card className="example__card">
               <img className="example__image" src={character.image} alt={character.name} />
               <h3 className="example__name">{character.name}</h3>

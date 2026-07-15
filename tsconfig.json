@@ -41,18 +41,6 @@
       ],
       "@errors/*": [
         "./src/errors/*"
-      ],
-      "@store": [
-        "./src/store.ts"
-      ],
-      "@slices/*": [
-        "./src/slices/*"
-      ],
-      "@actions/*": [
-        "./src/actions/*"
-      ],
-      "@selectors/*": [
-        "./src/selectors/*"
       ]
     },
     "plugins": [

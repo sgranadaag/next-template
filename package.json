@@ -19,11 +19,9 @@
     "*.{ts,tsx}": "eslint --fix"
   },
   "dependencies": {
-    "@reduxjs/toolkit": "^2.12.0",
     "next": "^16.1.7",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
-    "react-redux": "^9.3.0",
     "sass": "^1.98.0"
   },
   "devDependencies": {
