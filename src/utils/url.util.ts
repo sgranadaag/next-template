@@ -9,14 +9,14 @@ export  function urlWithParams(template: string, params?: Record<string, string 
   );
 }
 
-export const getEndpointUrl = (config: IApiConfig, method: HttpMethod, endpoint: string, params?: Record<string, string | number>, isQueryString?:boolean): string => {
-  const url = config.endpoints[method]?.[endpoint];
+export const getEndpointUrl = (config: IApiConfig, method: HttpMethod, endpoint: string, params?: Record<string, string | number>, isQueryString?: boolean): string => {
+  const path = config.endpoints[method]?.[endpoint];
 
-  if (!url) {
+  if (!path) {
     throw new Error(`No endpoint registered for "${method}.${endpoint}"`);
   }
 
-  if(isQueryString && params) return urlWithParams(url, params)
+  const resolvedPath = isQueryString && params ? urlWithParams(path, params) : path;
 
-  return url;
+  return `${config.baseUrl}${resolvedPath}`;
 };
