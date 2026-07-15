@@ -1,29 +1,49 @@
 # Responsibility layers
 
-Redux Toolkit owns all domain state — there is no Context/`useReducer` layer
-and no custom data-fetching hooks in this template. Each layer only talks to
-the one directly below it — never skip a layer, never call sideways.
+Communication only ever flows one direction, through one fixed pipeline.
+This pipeline — not any particular state manager — is the invariant that
+holds across every `stable/*` branch:
 
 ```
-page.tsx  →  dispatch(action)  →  actions/<x>.action.ts  →  core/api.core.ts (request)  →  backend
-   ↑                                                                                             │
-   └── useSelector(selector) ← selectors/<x>.selector.ts ← slices/<x>.slice.ts (extraReducers) ───┘
+UI (page.tsx / component)
+   │  calls the state layer's public actions — never fetch/request directly
+   ▼
+State layer                      (owns one entity's domain state; concrete
+   │  calls request() with an                shape defined in [[state-layer]] —
+   │  entity's config/api config              Redux, Context+useReducer,
+   ▼                                          Zustand, whatever this branch uses)
+core/api.core.ts (request)
+   │  the only place fetch is ever called
+   ▼
+Backend
+   │  response comes back
+   ▼
+State layer updates its owned state
+   │  React re-renders whatever reads that state
+   ▼
+UI reacts to the new state
 ```
 
 | Layer | Responsibility | Must NOT do |
 | --- | --- | --- |
-| `app/**/page.tsx` | `"use client"`; dispatch thunks via `useAppDispatch()` (typically in `useEffect`), read state via `useSelector` + a selector, compose presentational components | Call `request`/`fetch` directly; hold business state in local `useState`; shape/derive response data inline (that belongs in a selector) |
-| `actions/<x>.action.ts` | Define `createAsyncThunk`s that call `core/api.core.ts`'s `request()`, passing the entity's `config/api/<x>.config.ts` config and an endpoint key | Touch Redux state directly; import selectors; contain UI or routing logic |
-| `slices/<x>.slice.ts` | Own the domain's state via `createSlice`; react to its own thunks' `fulfilled` via `extraReducers` `.addCase`, and to loading/error via the generic `isPending`/`isFulfilled`/`isRejected` matchers | Call `request`/`fetch`; contain UI; know about routes or other entities |
-| `selectors/<x>.selector.ts` | Read slice state back out; use `createSelector` for anything derived/computed | Mutate state; call `request`/`fetch`; import actions |
+| `app/**/page.tsx` + `components/**` | Read state and trigger actions exclusively through the state layer's public interface; compose presentational components | Call `request`/`fetch` directly; hold business state in local `useState`; shape/derive response data inline; reach into the state layer's internals (its dispatch mechanism, store, reducer, or setter) directly |
+| **State layer** (concrete shape in [[state-layer]]) | Own one entity's domain state; expose a read interface and an action interface to the UI; call `core/api.core.ts`'s `request()`, passing that entity's `config/api/<x>.config.ts`; translate the request's pending/success/error into state | Call `request`/`fetch` from a component instead of itself; leak its internal update mechanism to the UI; contain UI or routing logic; know about another entity's state |
 | `config/api/<x>.config.ts` | Declare `baseUrl` + `endpoints` (`IApiConfig`) — a plain data object | Contain functions, conditionals, or any logic |
-| `core/api.core.ts` (`request`) | The **only** place `fetch` is called: resolves `config.endpoints[method][key]`, merges query params or JSON body, sets headers, maps failures to `ApiError` | Know about any specific entity, endpoint name, or config instance |
+| `core/api.core.ts` (`request`) | The **only** place `fetch` is called: resolves `config.endpoints[method][key]`, merges query params or JSON body, sets headers, maps failures to `ApiError` | Know about any specific entity, endpoint name, config instance, or state manager |
 
 Presentational components (`components/ui/**`) receive data and callbacks as
-props only — they never import an action, selector, or `useDispatch`/`useSelector`.
-If a component needs live data, that wiring happens in the page, not the component.
+props only — they never call into the state layer themselves. If a component
+needs live data, that wiring happens in the page, not the component.
+
+What's fixed across branches: the state layer is the *only* thing standing
+between the UI and the network, its internal update mechanism is never
+exposed past its own public interface, and every layer only talks to the
+one directly below it — never skip a layer, never call sideways. What's
+swappable is how the state layer is internally built. See [[state-layer]]
+for this branch's concrete files/exports, and [[folder-structure]] for
+where they live.
 
 When adding a new entity, implement every layer before wiring the page —
 skipping one (e.g. calling `request` straight from a page, or a component
-reaching into the store itself) is the most common review finding in this
-codebase; see [[folder-structure]] for the exact file list per layer.
+reaching into the state layer's internals) is the most common review
+finding in this codebase.
