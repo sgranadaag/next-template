@@ -1,8 +1,8 @@
 import Link from "next/link";
 
-import { Title } from "@components/ui/title/title.component";
-import { Card } from "@components/ui/card/card.component";
-import { Button } from "@components/ui/button/button.component";
+import { Title } from "@common/ui/title.component";
+import { Card } from "@common/ui/card.component";
+import { Button } from "@common/ui/button.component";
 
 const HomePage = () => {
 

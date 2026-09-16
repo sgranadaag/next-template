@@ -1,53 +1,93 @@
 # Responsibility layers
 
-Communication only ever flows one direction, through one fixed pipeline.
-This pipeline — not any particular state manager — is the invariant that
-holds across every `stable/*` branch:
+Every layer has one owner and one direction. This file says what each layer
+is responsible for, in the abstract — it names no feature, and no feature
+should need an amendment to it. If a new flow does not fit here, the flow is
+wrong before the rule is.
+
+Data crosses the app twice, and each crossing has its own transformer:
 
 ```
-UI (page.tsx / component)
-   │  calls the state layer's public actions — never fetch/request directly
-   ▼
-State layer                      (owns one entity's domain state; concrete
-   │  calls request() with an                shape defined in [[state-layer]] —
-   │  entity's config/api config              Redux, Context+useReducer,
-   ▼                                          Zustand, whatever this branch uses)
-core/api.core.ts (request)
-   │  the only place fetch is ever called
-   ▼
-Backend
-   │  response comes back
-   ▼
-State layer updates its owned state
-   │  React re-renders whatever reads that state
-   ▼
-UI reacts to the new state
+reading                                   writing
+
+service payload                           what the user filled in
+   │  actions/ ── request() ──► backend      │  the component holds it
+   ▼                                          ▼
+slices/  (state, as the service sent it)   adapters/<entity>.adapter.ts
+   │                                          │  component data -> the shape
+   ▼                                          ▼  the service expects
+selectors/<entity>.selector.ts             actions/<entity>.action.ts
+   │  service data -> what the page renders   │  calls request()
+   ▼                                          ▼
+component                                  core/api.core.ts ──► backend
 ```
 
-| Layer | Responsibility | Must NOT do |
+**Selectors are the read-side formatter, adapters are the write-side
+transformer, and the rendering component calls both.** That symmetry is the
+point: a component never reshapes data inline, in either direction, and the
+state layer never knows what a screen needs.
+
+## Layer table
+
+| Layer | Owns | Must NOT do |
 | --- | --- | --- |
-| `app/**/page.tsx` + `components/**` | Read state and trigger actions exclusively through the state layer's public interface; compose presentational components | Call `request`/`fetch` directly; hold business state in local `useState`; shape/derive response data inline; reach into the state layer's internals (its dispatch mechanism, store, reducer, or setter) directly |
-| **State layer** (concrete shape in [[state-layer]]) | Own one entity's domain state; expose a read interface and an action interface to the UI; call `core/api.core.ts`'s `request()`, passing that entity's `config/api/<x>.config.ts`; translate the request's pending/success/error into state | Call `request`/`fetch` from a component instead of itself; leak its internal update mechanism to the UI; contain UI or routing logic; know about another entity's state |
-| `config/api/<x>.config.ts` | Declare `baseUrl` + `endpoints` (`IApiConfig`) — a plain data object | Contain functions, conditionals, or any logic |
-| `core/api.core.ts` (`request`) | The **only** place `fetch` is called: resolves `config.endpoints[method][key]`, merges query params or JSON body, sets headers, maps failures to `ApiError` | Know about any specific entity, endpoint name, config instance, or state manager |
+| `app/**/page.tsx` | Route params, metadata, and composing the page out of its `_components/` | Hold markup for more than its own composition; call `request`/`fetch`; shape data inline |
+| `app/**/_components/` + `common/**` | Rendering; reading state through selectors; handing user input to an adapter and dispatching the result | Call `request`/`fetch`; hold business state in local `useState`; shape or derive data inline instead of through a selector, an adapter or a util |
+| `selectors/` | Reading one entity's state back out **and formatting it into what a component renders** — picking fields, combining them, deriving values | Touch React; fetch; cause a side effect; know which component reads it |
+| `adapters/` | Turning what a component holds into the shape the persistence layer expects, and nothing else. Pure, total over missing input | Import React or JSX; fetch; read state; decide anything about presentation |
+| **State layer** (`actions/`, `slices/`, concrete shape in [[state-layer]]) | One entity's state; calling `core/api.core.ts`'s `request()` with that service's config; translating pending/success/error into state | Format data for a screen (that is the selector's job); reshape what it sends (that is the adapter's); contain UI or routing logic |
+| `schemas/` | The content a component renders: text and structure, as data | Contain JSX, name a component, or hold logic |
+| `utils/` | Pure, stateless functions: business rules extracted out of components, formatters, parsers | Hold state; touch React; import from `app/` or `common/` |
+| `config/api/<service>.config.ts` | `baseUrl` + `endpoints` — a plain data object | Contain functions, conditionals or any logic |
+| `core/api.core.ts` (`request`) | The **only** place `fetch` is called: resolving the endpoint, filling params, setting headers, mapping failures to `ApiError` | Know any specific entity, endpoint name, config instance or state manager |
+| `types/`, `constants/`, `errors/`, `styles/` | Shapes, fixed values, error classes and CSS | Import anything above them |
 
-Presentational components (`components/ui/**`) receive data and callbacks as
-props only — they never call into the state layer themselves. If a component
-needs live data, that wiring happens in the page, not the component.
+Presentational components (`common/ui/**`) receive data and callbacks as
+props only — they never read state themselves. If a component needs live
+data, that wiring happens in the page or in one of its sections.
 
-What's fixed across branches: the state layer is the *only* thing standing
-between the UI and the network, its internal update mechanism is never
-exposed past its own public interface, and every layer only talks to the
-one directly below it — never skip a layer, never call sideways. What's
-swappable is how the state layer is internally built. See [[state-layer]]
-for this branch's concrete files/exports, and [[folder-structure]] for
-where they live.
+## The direction of dependency
 
-Every provider used by the app is registered once in `app/providers.tsx`
-(via `PROVIDERS_REGISTER`, composed with `reduceRight`), not re-created per
-page. Adding a new entity's provider is a one-line addition to that array.
+```
+app/  ──►  common/  ──►  schemas/  ──►  types/
+  │           │                          ▲
+  ├──► selectors/ ──► slices/ ──► actions/ ──► core/ ──► config/
+  │                                                         │
+  └──► adapters/ ─────────────► utils/ ────────────────────►┘
+```
 
-When adding a new entity, implement every layer before wiring the page —
-skipping one (e.g. calling `request` straight from a page, or a component
-reaching into the state layer's internals) is the most common review
-finding in this codebase.
+- **Nothing below `app/` imports from `app/`.**
+- **`common/` never imports the state layer**, an adapter or a selector: it
+  is given what it renders.
+- **`adapters/` and `selectors/` never import each other**, and neither
+  imports anything that renders.
+- **`utils/` imports nothing that renders and nothing that fetches.**
+- **`core/api.core.ts` knows no entity.**
+
+When a layer needs something from a layer above it, the dependency is
+inverted with a name — a prop, a callback, a constant — never an import.
+
+## Server vs. Client, per section
+
+A `page.tsx` is a Server Component and stays one: it resolves its params,
+exports its metadata and composes its sections. A section becomes
+`"use client"` only when *that section* needs hooks, state or event
+handlers — never a whole page because one of its parts does.
+
+## When adding an entity
+
+Build it in the order the data flows, and stop at the layer that is actually
+needed — an entity that only reads never gets an adapter:
+
+1. `types/<entity>/<entity>.types.ts` — what the service sends and what the
+   screen needs.
+2. An endpoint key in the right `config/api/<service>.config.ts`.
+3. Whatever [[state-layer]] prescribes, plus a selector per value a screen
+   reads.
+4. An adapter, if the entity sends anything back.
+5. A schema, if the screen renders fixed content.
+6. The route: `app/<entity>/page.tsx` and its `_components/`.
+
+Skipping a layer — calling `request` from a page, shaping a payload inside a
+component, dispatching a raw form value — is the most common review finding
+in this codebase.

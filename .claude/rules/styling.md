@@ -1,12 +1,63 @@
 # Styling
 
-SCSS only — no Tailwind, no styled-components/CSS-in-JS, no plain CSS
-modules. Every visual style is a class defined in `src/styles/`.
+SCSS only — no Tailwind, no CSS-in-JS, no CSS modules. Every visual style is
+a class defined in `src/styles/`.
 
-- **Entry point**: `src/styles/globals.scss`, imported once from `app/layout.tsx`. It `@use`s, in order: `variables`, `reset`, then `components/*` partials, then `pages/*` partials.
-- **`_variables.scss`**: CSS custom properties only (`--color-*`, `--spacing-*`, `--radius-*`, `--shadow-*`), with a `[data-theme="dark"]` override block. Don't introduce Sass `$variables` for values that need to change at runtime — use CSS custom properties keyed off a `data-theme` attribute. Note: nothing in this template currently sets that attribute (there is no theme toggle wired up); the dark-mode variables are scaffolding for whoever adds one.
-- **`_mixins.scss`**: layout helpers (`flex(...)`) and shared surface styles (`card-surface`). Add a mixin here only if 2+ components need the same pattern.
-- **`components/_<name>.scss`**: one partial per reusable UI component, named after the component (`_button.scss` for `Button`). Class names are BEM-ish: block (`btn`), modifier (`btn--primary`, `btn--sm`).
-- **`pages/_<route>.scss`**: one partial per page, only for page-specific layout tweaks (max-width, spacing) — component styling belongs in `components/`, not here.
-- New component → new partial + `@use` line in `globals.scss`. Don't inline styles via the `style` prop or ad-hoc utility classes — add/extend a class in the relevant partial instead.
-- Reference theme colors via `var(--color-*)`, never hardcode hex values in component partials — that's what breaks dark mode.
+## The tree
+
+`styles/` mirrors what it styles: `common/` follows `common/`, `pages/`
+follows `app/`.
+
+```
+styles/
+  globals.scss            the entry point, imported once from app/layout.tsx
+  _variables.scss         design tokens as CSS custom properties
+  _mixins.scss            shared layout/surface helpers
+  _reset.scss
+  common/
+    _index.scss             forwards ui and layout
+    ui/_<component>.scss    one partial per component in common/ui
+    ui/_index.scss
+    layout/_<component>.scss
+    layout/_index.scss
+  pages/
+    _index.scss             forwards one entry per page
+    _<page>.scss            a page whose styles fit in one partial
+    <page>/                 a page with more than one partial
+      _index.scss
+      _<section>.scss
+```
+
+Every folder forwards its own partials from an `_index.scss`, and the folder
+above forwards the folder. Adding a partial means one `@forward` line in the
+`_index.scss` beside it — nothing else changes.
+
+A partial that reaches for `_mixins.scss` imports it relative to its own
+depth (`@use "../mixins" as *` at one level, `@use "../../mixins" as *` one
+level deeper).
+
+## Class names
+
+BEM-ish: a block, its elements, its modifiers — `header`, `header__link`,
+`btn--primary`. English, like every other name.
+
+**The block is named for the component that emits it**, so a partial and its
+component share one vocabulary: `header.component.tsx` emits `.header*`, and
+`_header.scss` styles `.header*` and nothing else. A component that takes a
+`className` prop lets its parent place it (`card grid__card`) without
+knowing about the parent.
+
+A modifier built from data goes through `toModifier` in `utils/dom.util.ts`,
+never string-built inline.
+
+## Tokens, not values
+
+Reference tokens — `var(--color-*)`, `var(--spacing-*)`, `var(--radius-*)`,
+`var(--shadow-*)`, `var(--transition-*)` — never a hardcoded hex, rem scale
+or shadow inside a partial. That is what keeps a rebrand and the
+`[data-theme="dark"]` block a one-file change. A color that sits *on* a
+brand color is a token too (`--color-on-primary`), not `#fff`.
+
+New component or section → new partial, plus its `@forward`. Don't inline
+styles through the `style` prop or ad-hoc utility classes; add or extend a
+class in the partial that owns that block.

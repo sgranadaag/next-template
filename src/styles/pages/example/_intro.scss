@@ -1,0 +1,24 @@
+.intro {
+  &__description {
+    color: var(--color-text-muted);
+    margin-bottom: var(--spacing-lg);
+  }
+
+  &__highlights {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--spacing-md);
+    list-style: none;
+  }
+
+  &__highlight-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: var(--spacing-xs);
+  }
+
+  &__highlight-description {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+  }
+}

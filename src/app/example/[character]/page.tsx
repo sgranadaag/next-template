@@ -3,36 +3,29 @@
 import { useEffect } from "react";
 import { useParams } from "next/navigation";
 
-import { Card } from "@components/ui/card/card.component";
-import { Spinner } from "@components/ui/spinner/spinner.component";
-import { Title } from "@components/ui/title/title.component";
+import { Spinner } from "@common/ui/spinner.component";
 import { useExampleContext } from "@context/example.context";
+import { errorSelector, loadingSelector, selectedCharacterSelector } from "@selectors/example.selector";
+import { Detail } from "./_components/detail.component";
 
 const ExampleDetail = () => {
   const { character: id } = useParams<{ character: string }>();
-  const { selectedCharacter: character, loading: isLoading, error, fetchCharacterDetail } = useExampleContext();
+  const { state, fetchCharacterDetail } = useExampleContext();
+
+  const character = selectedCharacterSelector(state);
+  const isLoading = loadingSelector(state);
+  const error = errorSelector(state);
 
   useEffect(() => {
-    if (!isLoading || id != String(character?.id))
-      fetchCharacterDetail(id);
-  }, [fetchCharacterDetail, id]);
+    if (id !== String(character?.id)) fetchCharacterDetail(id);
+  }, [fetchCharacterDetail, id, character?.id]);
 
   return (
     <div className="example-detail">
       {isLoading && <Spinner />}
       {error && <p>{error}</p>}
 
-      {character && (
-        <Card className="example-detail__card">
-          <img className="example-detail__image" src={character.image} alt={character.name} />
-          <Title>{character.name}</Title>
-          <p className="example-detail__description">
-            {character.species} · {character.status} · {character.gender}
-          </p>
-          <p className="example-detail__description">Origin: {character.origin.name}</p>
-          <p className="example-detail__description">Last known location: {character.location.name}</p>
-        </Card>
-      )}
+      {character && <Detail character={character} />}
     </div>
   );
 };

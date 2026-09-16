@@ -1,6 +1,0 @@
-@use "../mixins" as *;
-
-.card {
-  @include card-surface;
-  padding: var(--spacing-lg);
-}

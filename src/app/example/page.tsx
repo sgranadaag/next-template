@@ -1,24 +1,30 @@
 "use client";
 
 import { useEffect } from "react";
+import Image from "next/image";
 import Link from "next/link";
 
-import { Card } from "@components/ui/card/card.component";
-import { Spinner } from "@components/ui/spinner/spinner.component";
-import { Title } from "@components/ui/title/title.component";
+import { Card } from "@common/ui/card.component";
+import { Spinner } from "@common/ui/spinner.component";
 import { useExampleContext } from "@context/example.context";
+import { EXAMPLE_SCHEMA } from "@schemas/example.schema";
+import { charactersSelector, errorSelector, loadingSelector } from "@selectors/example.selector";
+import { Intro } from "./_components/intro.component";
 
 const Example = () => {
-  const { characters, loading: isLoading, error, fetchCharacters, clearSelectedCharacter } = useExampleContext();
+  const { state, fetchCharacters, clearSelectedCharacter } = useExampleContext();
+
+  const characters = charactersSelector(state);
+  const isLoading = loadingSelector(state);
+  const error = errorSelector(state);
 
   useEffect(() => {
-    if (!isLoading && characters.length == 0)
-      fetchCharacters();
-  }, [fetchCharacters]);
+    if (characters.length === 0) fetchCharacters();
+  }, [fetchCharacters, characters.length]);
 
   return (
     <div className="example">
-      <Title>Soy el ejemplo</Title>
+      <Intro schema={EXAMPLE_SCHEMA} />
 
       {isLoading && <Spinner />}
       {error && <p>{error}</p>}
@@ -27,7 +33,13 @@ const Example = () => {
         {characters.map((character) => (
           <Link key={character.id} href={`/example/${character.id}`} onClick={clearSelectedCharacter}>
             <Card className="example__card">
-              <img className="example__image" src={character.image} alt={character.name} />
+              <Image
+                className="example__image"
+                src={character.image}
+                alt={character.name}
+                width={300}
+                height={300}
+              />
               <h3 className="example__name">{character.name}</h3>
               <p className="example__description">
                 {character.species} · {character.status}

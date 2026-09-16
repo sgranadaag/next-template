@@ -18,14 +18,23 @@
     "jsx": "react-jsx",
     "incremental": true,
     "paths": {
-      "@components/*": [
-        "./src/components/*"
+      "@app/*": [
+        "./src/app/*"
+      ],
+      "@common/*": [
+        "./src/common/*"
       ],
       "@schemas/*": [
         "./src/schemas/*"
       ],
+      "@adapters/*": [
+        "./src/adapters/*"
+      ],
       "@shared/*": [
         "./src/types/*"
+      ],
+      "@mocks/*": [
+        "./src/__tests__/mocks/*"
       ],
       "@utils/*": [
         "./src/utils/*"
@@ -48,8 +57,8 @@
       "@reducers/*": [
         "./src/reducers/*"
       ],
-      "@hooks/*": [
-        "./src/hooks/*"
+      "@selectors/*": [
+        "./src/selectors/*"
       ]
     },
     "plugins": [
