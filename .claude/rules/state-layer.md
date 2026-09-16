@@ -1,56 +1,54 @@
-# State layer: unimplemented (core branch)
+# State layer: none on this branch (`main`)
 
-This is the **one rules file that differs between `stable/*` branches**.
-[[folder-structure]], [[naming-conventions]], [[responsibility-layers]], and
-[[testing]] describe the state layer only in the abstract, as a pluggable
-concept with a fixed public contract; a concrete `stable/*` branch (e.g.
-`stable/redux`, using Redux Toolkit; `stable/context`, using React Context +
-`useReducer`) fills in that contract here and in its own source files —
-every other rules file stays byte-for-byte the same, because the pipeline
-in [[responsibility-layers]] doesn't change, only what implements one box
-in it.
+This is the **one rules file that differs between this template's
+branches**. [[folder-structure]], [[naming-conventions]],
+[[responsibility-layers]], [[styling]] and [[testing]] describe the state
+layer as a pluggable concept with a fixed contract; this file says what
+fills it. On `main`, nothing does: this branch is the fork point, and the
+example renders its structure without data.
 
-This `main` branch is the fork point: no state manager is wired up. This
-file documents the contract every implementation must satisfy, not a
-concrete shape — when forking a new `stable/*` branch, replace this file
-with one documenting that implementation's concrete files, exports,
-naming, and path aliases, at the same level of detail this section
-describes in the abstract.
+## What that means here
 
-## What a state layer must provide, per entity
+- There is no `actions/`, `slices/`, `selectors/` or `store.ts`, and none of
+  the aliases that point at them (`@actions/*`, `@slices/*`,
+  `@selectors/*`, `@store`). Where another rules file names those folders,
+  it is describing what a branch *with* a state layer has.
+- `app/providers.tsx` is a pass-through. It is the one place a concrete
+  implementation wraps the tree.
+- The example's pages hold their data in a module-level placeholder
+  (`const characters = [] as Character[]`), so everything around it — the
+  page, its sections, its schema, its components and their styles — is
+  complete, and only the source of the data is missing.
+- Everything that is not state already works: `core/api.core.ts` performs
+  the request, `config/api/` declares the endpoints, `adapters/` shapes what
+  goes out, `utils/` holds the rules, `schemas/` holds the content.
 
-Whatever the concrete mechanism, one entity's state layer must supply:
+## What a state layer must provide
 
-- A way to **read** its owned state (loading/error/data) from `app/**/page.tsx`
-  and `components/**`, without exposing its internal update mechanism.
-- A way to **write** to it — trigger a fetch, clear a value, etc. — again
-  without exposing dispatch/setters/reducers directly.
-- A call into `core/api.core.ts`'s `request()`, passing that entity's
-  `config/api/<x>.config.ts`, to actually hit the backend.
-- Translation of the request's pending/success/error into the state it owns.
+A branch that wires one up satisfies this contract, whatever the mechanism:
 
-## Public interface (what [[responsibility-layers]] calls "the state layer's public interface")
+- **Read** — a hook or selector a component calls, never the raw store. Its
+  selectors format service data into what the component renders, per
+  [[responsibility-layers]].
+- **Write** — a named action a component dispatches, never a setter or
+  reducer reached into from the UI. What it sends has already been shaped by
+  an adapter.
+- **One call into `core/api.core.ts`'s `request()`**, passing that service's
+  `config/api/<service>.config.ts`. The state layer is its only caller.
+- **Translation of pending, success and error into the state it owns**, so a
+  component renders feedback from state and never from a promise.
 
-- **Read**: some hook/selector pair the UI calls — never the state layer's
-  raw internal store/state object.
-- **Write**: some action/dispatch pair the UI calls — never a raw
-  reducer/setter reached into directly.
-- Pages/components never import from the state layer's internal
-  implementation files directly, and never touch its store/context/atoms
-  beyond the public read/write pair.
+## Forking a branch with a concrete implementation
 
-## Registration point
+1. Add the layer's own folders and files, and replace this file with one
+   documenting them: what each file owns, its naming, its exports and its
+   public interface.
+2. Register the aliases the layer needs in `tsconfig.json` and
+   `jest.config.ts`, keeping the two in sync.
+3. Wrap the tree in `app/providers.tsx`.
+4. Replace the placeholders in the example's pages with reads through the
+   public interface, and add the actions that fetch.
+5. Leave every other rules file untouched. If one of them needs a change,
+   it is a change for every branch.
 
-`app/providers.tsx` (currently a plain pass-through, see its own comment)
-is where a concrete implementation wraps the tree — a `<Provider>`, a
-custom Context provider, or nothing at all if the mechanism needs no
-top-level wiring.
-
-## Naming, export pattern, testing, path aliases
-
-Left to the concrete `stable/*` branch to define, following the general
-patterns in [[naming-conventions]] and [[testing]] (state-shape interfaces
-prefixed `I`, tests exercised only through the public interface with
-`global.fetch` mocked, never through internal reducers/thunks/setters). A
-concrete branch should also list here any state-layer-only path aliases it
-adds to `tsconfig.json`/`jest.config.ts` — see [[folder-structure]].
+The state layer's own files get no test of their own — see [[testing]].

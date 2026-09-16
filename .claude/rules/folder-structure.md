@@ -1,41 +1,104 @@
 # Folder structure
 
 Type-based (not feature-based) organization under `src/`. Every file belongs
-to exactly one of these top-level folders based on *what it is*, not *what
-feature it's for*. This layout is identical on every `stable/*` branch,
-regardless of which state manager that branch uses — the state layer's own
-folder(s)/file(s) are the one exception, and those are documented in
-[[state-layer]], not here.
+to exactly one top-level folder based on *what it is*, not *what feature
+it's for*. Only the state layer's own folders change with the state manager
+— see [[state-layer]].
 
 ```
 src/
-  app/                     App Router routes only, flat (no route groups)
-    providers.tsx           registers whatever the state layer needs at the app root
-    <entity>/
-      page.tsx             list page
-      [param]/page.tsx     detail page (dynamic route), when the entity has one
-  components/
-    ui/                    atomic, reusable, presentational components (Button, Card, Title...)
-  config/api/              one *.config.ts per entity — IApiConfig endpoint definitions
-  constants/                other static config/lookup values (e.g. api.constants.ts)
-  core/                    api.core.ts — the single request() HTTP function, nothing else here
-  errors/                  shared error classes (ApiError)
-  schemas/<entity>/        reserved for declarative form/table schemas (currently unused —
-                           only add files here if you're rendering a form or table for a new entity)
-  styles/                  SCSS: variables, reset, mixins, components/, pages/
-  types/                   TypeScript types, mirrors this tree 1:1 (types/components/**,
-                           types/core/, types/<entity>/) — aliased as @shared
-  utils/                   pure, stateless helper functions
-  __tests__/               mirrors src/ structure, one test file per source file
-  <state layer>            implementation-specific folder(s) — see [[state-layer]] for this
-                           branch's concrete names, files, and registration point
+  actions/<entity>.action.ts     the state layer's write side — see [[state-layer]]
+  adapters/<entity>.adapter.ts   component data -> what the service expects
+  app/                           App Router routes only, flat (no route groups)
+    layout.tsx                    root layout: global styles, providers, common layout
+    providers.tsx                 whatever the state layer needs at the app root
+    page.tsx
+    <route>/
+      page.tsx                    the page: params, metadata, composition
+      _components/                that route's own sections, private to it
+        <section>.component.tsx
+      [param]/                    a subpage owns its sections the same way
+        page.tsx
+        _components/
+          <section>.component.tsx
+  common/                        everything shared by 2+ routes, split by kind
+    ui/<name>.component.tsx       atomic, presentational components
+    layout/<name>.component.tsx   the app frame: layout, header, footer
+    hocs/<name>.hoc.tsx
+    hooks/<name>.hook.ts
+  config/api/<service>.config.ts  baseUrl + endpoints of one backend service
+  constants/<entity>.constant.ts  fixed values that never change at runtime
+  core/api.core.ts               the single request() function — the only fetch
+  errors/<name>.error.ts         shared error classes
+  schemas/<name>.schema.ts       the data a component renders: text and structure
+  selectors/<entity>.selector.ts service data -> what the component renders
+  slices/<entity>.slice.ts       the state layer's store — see [[state-layer]]
+  store.ts
+  styles/                        SCSS, mirroring common/ and app/ — see [[styling]]
+  types/                         TypeScript types, mirroring what they describe
+  utils/<name>.util.ts           pure, stateless helpers
+  __tests__/                     mirrors what it tests — see [[testing]]
 ```
 
-Rules:
+## One file, no folder
 
-- Route-only UI (used by exactly one route) lives inline in that route's `page.tsx`. Anything used by 2+ routes goes in `components/`.
-- `app/**/page.tsx` reads and mutates domain state only through the state layer's public interface — it never calls `request`/`fetch` directly and never shapes response data inline (that's the state layer's job). See [[responsibility-layers]].
-- A new entity gets: a `types/<entity>/` file, a `config/api/<entity>.config.ts` file, whatever state-layer file(s) [[state-layer]] prescribes, and an `app/<entity>/` route. Implement every layer before wiring the page — see [[responsibility-layers]].
-- Don't create feature folders that cut across these (e.g. no `features/example/` bundling config+state+types together) — that breaks the established convention and makes the template inconsistent across sibling microfrontends and branches.
-- `types/` mirrors the folder it describes, not a flat dump: a config's shape goes in `types/core/`, a domain entity's data shape in `types/<entity>/`, component props in `types/components/**`. The state layer's own internal types (action unions, store-shape interfaces, etc.) live wherever [[state-layer]] says.
-- Cross-folder imports always go through a path alias declared in `tsconfig.json`'s `paths` (and mirrored in `jest.config.ts`'s `moduleNameMapper`) — never a relative `../` import between top-level `src/` folders. Keep the two files' alias sets in sync whenever a folder is added, renamed, or removed.
+A folder is created only once it holds more than one file. A single util is
+`utils/dom.util.ts`, never `utils/dom/dom.util.ts`; a single schema is
+`schemas/navigation.schema.ts`. When a second file of the same kind arrives
+and the two belong together, they move into a folder named for what groups
+them (`utils/common/richText.util.ts`).
+
+**`types/` is the exception**: it always mirrors the shape of what it
+describes, so a type is found where its source lives —
+`types/common/ui/button.types.ts` for `common/ui/button.component.tsx`,
+`types/<entity>/<entity>.types.ts` for one entity's domain types. A layer
+that is a single file at the root of `src/` keeps its types at the root of
+`types/` (`types/apiCore.types.ts`, `types/navigation.types.ts`).
+
+## Pages and their sections
+
+- A route folder under `app/` holds its `page.tsx` and a private
+  `_components/` folder. `page.tsx` reads the route params, exports the
+  metadata and composes the page; each section it is made of is one file in
+  `_components/`, named for what the section *is* (`intro.component.tsx`),
+  never for the page it sits on.
+- **A subpage owns its own `_components/`.** `app/<route>/[param]/` is a page
+  like any other: it gets its own folder of sections rather than borrowing
+  its parent's.
+- A section used by 2+ routes is not a section: it moves to `common/`.
+
+## `schemas/` vs `constants/`
+
+- **`constants/`** — a fixed value the code reads as a value: a slice name,
+  an action-type string, an enum, a default message.
+- **`schemas/`** — the data a component *renders*: the text and the structure
+  of it. A schema holds no JSX, names no component and has no logic; it is
+  the content, and the component decides how it looks.
+
+## Adapters and selectors
+
+These are the two transformation points of the app, one per direction, and
+both are called by the component that renders — see
+[[responsibility-layers]] for the full contract:
+
+- `selectors/` formats what comes **from** the service into what the
+  component renders.
+- `adapters/` transforms what the component holds into what the persistence
+  layer expects **toward** the service.
+
+## Path aliases
+
+Cross-folder imports always go through an alias declared in
+`tsconfig.json`'s `paths` and mirrored in `jest.config.ts`'s
+`moduleNameMapper` — never a relative `../` import. A `./` import of a
+sibling in the same folder (a page importing its own `_components/`) is
+fine.
+
+`@app/*`, `@common/*`, `@schemas/*`, `@adapters/*`, `@selectors/*`,
+`@actions/*`, `@slices/*`, `@store`, `@config/*`, `@constants/*`, `@core/*`,
+`@errors/*`, `@utils/*`, `@shared/*` → `src/types/*`, and `@mocks/*` →
+`src/__tests__/mocks/*`.
+
+Keep the two files' alias sets in sync whenever a folder is added, renamed
+or removed: `npm run check:standards` fails when they drift apart or when an
+alias points at a folder that no longer exists.

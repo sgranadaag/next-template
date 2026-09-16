@@ -1,70 +1,219 @@
 # next-core
 
-Reusable Next.js microfrontend template. It contains the full architectural
-skeleton used across our microfrontends — config, a pluggable state layer,
-UI kit, styling system, testing setup — plus one worked example entity
-(`example`, backed by the Rick and Morty API) that demonstrates the layering
-end to end, minus a concrete state manager. Add your real entity following
-the layering below.
+A reusable template for Next.js microfrontends. It holds the architecture
+every microfrontend built from it shares — the layers, the tooling, the
+shared components, the rules — plus one worked example that exercises all
+of it end to end. No business logic lives here: a real project is created
+from this repository, keeps it as its `core` git remote, and adds its own
+entities on top.
 
-This is the **core** branch: it has no state manager wired up on purpose.
-Parallel `stable/*` branches (e.g. `stable/redux`, `stable/context`) fork
-from here and each fill in `.claude/rules/state-layer.md` plus that layer's
-own source files — see "State management branches" in
-[CLAUDE.md](./CLAUDE.md).
+The rules in `.claude/rules/` were rewritten after the first real project
+built on the template. That project uncovered responsibilities the original
+skeleton never planned for — every page owning its own sections, the two
+points where data is transformed, content living as data instead of inside
+components — and each lesson was brought back here in the abstract, so the
+next project starts from it instead of rediscovering it.
+
+## Branches
+
+The same architecture is kept on parallel branches, one per state manager.
+Only the state layer differs between them.
+
+| Branch | State manager |
+| --- | --- |
+| `main` | None wired up — the fork point for a new implementation |
+| `stable/redux` | Redux Toolkit |
+| `stable/context` | React Context + `useReducer` |
+
+**This is `main`**: everything below exists except the state layer, and the
+example renders its structure with placeholder data. See
+`.claude/rules/state-layer.md` for the contract an implementation fills.
 
 ## Stack
 
+> This template runs on **Node 24** (Next.js needs at least 20.9). The exact
+> version is pinned in `.nvmrc` — run `nvm use` to switch to it.
+
 - **Next.js (App Router)** + React + TypeScript (strict)
-- **State**: no state manager on this branch — `src/app/providers.tsx` and
-  the `example` pages are scaffolds a forked branch fills in. See
-  [.claude/rules/state-layer.md](.claude/rules/state-layer.md) for the
-  public-interface contract any implementation must satisfy.
-- **Persistence layer**: `src/core/api.core.ts` exports a single `request()`
-  fetch wrapper. Each entity declares its `baseUrl`/endpoints in
-  `config/api/<entity>.config.ts` and calls `request()` from its async thunk
-  actions — this is the only place `fetch` is called
-- **Styling**: SCSS only (BEM-ish class names)
-- **Testing**: Jest + React Testing Library
-- **Containerization**: multi-stage `Dockerfile` (dev / builder / production, standalone output)
+- **State**: pluggable — none on this branch, Redux Toolkit on
+  `stable/redux`. Whatever fills it, a component reads through a selector
+  and writes through a named action
+- **HTTP**: `src/core/api.core.ts` exports the single `request()` wrapper.
+  It is the only place `fetch` is called; each backend service declares its
+  `baseUrl` and endpoints in `config/api/<service>.config.ts`
+- **Two transformation points**: `selectors/` format what comes *from* a
+  service into what a component renders; `adapters/` transform what a
+  component holds into what the service expects
+- **Schemas as data**: the content a component renders — text and structure
+  — lives in `schemas/`, never inside the component
+- **Styling**: SCSS only, one partial per component or section, tokens in
+  CSS custom properties
+- **Testing**: Jest + React Testing Library — components and utils, with
+  every fixture in `__tests__/mocks/`
+- **Containerization**: multi-stage `Dockerfile` (dev / builder /
+  production, standalone output)
 
 ## Getting started
 
 ```bash
+nvm use                      # Node 24, pinned in .nvmrc
 npm i
 cp .env.example .env.local   # point NEXT_PUBLIC_API_URL at your backend
 npm run dev                  # http://localhost:3000
 ```
 
-The app boots at `/` with a placeholder home page and a `/example` route
-whose UI demonstrates the config → state layer → page flow, but reads from
-hardcoded placeholder values since no state manager is wired up on this
-branch. Point `NEXT_PUBLIC_API_URL` at your backend, then either check out a
-`stable/*` branch with the state manager you want, or implement your own
-following [.claude/rules/state-layer.md](.claude/rules/state-layer.md), to
-see the stack working end to end. This template has no auth — add your own
-if the microfrontend needs one.
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Dev server |
+| `npm run build` | Production build |
+| `npm run start` | Serve the production build (run after `build`) |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | Jest suite (`test:watch` and `test:coverage` also available) |
+| `npm run check:standards` | Alias and dependency checks ESLint can't express |
 
-## How to use this as a template for a new microfrontend
+A change is verified with all of them — typecheck, lint, standards, tests and
+build — plus a look in `npm run dev` for anything visual.
 
-1. Pick a starting point: this `main` branch (no state manager) if you're
-   about to implement one from scratch, or an existing `stable/*` branch
-   (e.g. `stable/redux`) if one already matches what you want.
-2. Copy that branch's folder to the new project's location and rename it in
-   `package.json`.
-3. Update `.env.example` / `.env.local` with the new service's API URL.
-4. Remove the `example` entity (`config/api`, `types`, `app/example`,
-   `styles/pages` files, plus whatever [.claude/rules/state-layer.md](./.claude/rules/state-layer.md)
-   prescribes for the state layer) and add your real entity, one file per
-   layer:
-   - `types/<entity>.types.ts`
-   - `config/api/<entity>.config.ts` (`IApiConfig`: `baseUrl` + `endpoints` map)
-   - whatever state-layer file(s) [.claude/rules/state-layer.md](./.claude/rules/state-layer.md) prescribes
-   - `app/<entity>/page.tsx`, `app/<entity>/[id]/page.tsx`
-5. Keep the theme and layout scaffolding as-is unless the new project needs
-   something different. Add auth only if that specific microfrontend needs it.
-6. Run `npm test` and `npx tsc --noEmit` before shipping.
+> `npm run build` and `npm run dev` share the `.next/` directory and overwrite
+> each other's manifests. A dev server that suddenly returns 404 for routes
+> that exist is this, not a routing bug: stop the dev server before
+> building, or delete `.next/` afterwards.
 
-See [CLAUDE.md](./CLAUDE.md) for commands and high-level conventions, and
-`.claude/rules/` for the detailed standards (folder structure, naming,
-responsibility layering, styling, testing) this template enforces.
+Husky enforces the mechanical subset automatically: **pre-commit** runs
+lint-staged → typecheck → `check:standards`, and **pre-push** runs the full
+test suite.
+
+## Folder structure and architecture
+
+The architecture is layered around the pages: `app/` is the entry point,
+and everything else exists to serve it. Files are organized by *what a file
+is*, not by the feature it belongs to:
+
+```
+src/
+  app/          App Router routes only — page.tsx + its own _components/
+  common/       shared across routes: ui/, layout/, hooks/, hocs/
+  adapters/     component data -> what the service expects
+  config/api/   one config per backend service
+  constants/    fixed values that never change at runtime
+  core/         api.core.ts — the only place fetch is called
+  errors/       shared error classes (ApiError)
+  schemas/      the content a component renders: text and structure
+  selectors/    service data -> what the component renders (with the state layer)
+  styles/       SCSS: _variables, _mixins, _reset, common/, pages/
+  types/        mirrors the tree it describes
+  utils/        pure, stateless helpers
+  __tests__/    components and utils, plus every fixture in mocks/
+```
+
+A branch with a state manager adds its own folders beside these —
+`actions/`, `slices/`, `store.ts` on `stable/redux` — and nothing else
+moves.
+
+The logic splits into four groups.
+
+### 1. Presentation — `app/`, `common/`, `styles/`
+
+Each folder under `app/` is a route. Its `page.tsx` reads the route params,
+owns the page's metadata, and composes the page out of **sections** kept in
+that route's private `_components/` folder. A subpage under it owns its
+sections the same way, in its own `_components/`. Only a section that needs
+hooks or state becomes a Client Component — never the whole page.
+
+`common/` sits outside every route and holds what all of them share:
+presentational primitives in `common/ui/`, the app frame in `common/layout/`
+(layout, header, footer), plus reusable hooks and higher-order components.
+The pattern runs from specific to generic — `page → _components/ → common/`
+— and each level is composed of the one to its right. If a component could
+be used anywhere without being coupled to one implementation, it belongs in
+`common/`; if it exists to compose one page, it belongs in that route's
+`_components/`.
+
+Every component has its stylesheet in `styles/`, which mirrors the same
+split, so finding one is mechanical.
+
+### 2. State and persistence — the state layer, `core/`, `config/`
+
+This layer fetches data from the backend services and hands it to the
+application, using React's reactivity to update whatever reads it. A
+component triggers an **action** to change something and reads through the
+state layer to display it; the action calls `request()` with that service's
+config, and the state is updated with the response.
+
+The state layer stores payloads exactly as the service sent them. Shaping
+them is the next group's job — which is why swapping the state manager
+changes nothing else.
+
+### 3. Transformations — `selectors/`, `adapters/`, `schemas/`, `utils/`
+
+Data crosses the app twice, and each crossing has one owner. Both are called
+by the component that renders, so a component never reshapes anything
+itself:
+
+- **Selectors** are the read side: they take what the service left in state
+  and format it into what the component renders — picking fields, combining
+  them, deriving values.
+- **Adapters** are the write side: they take what the component holds — a
+  form, a selection — and transform it into the shape the persistence layer
+  expects.
+- **Schemas** hold the content a component renders, as data: its text and
+  its structure, with no JSX and no logic. That is what lets one component
+  serve many cases: what varies is the schema handed to it.
+- **Utils** are the pure functions that cut across all of it — parsers,
+  formatters, business rules extracted out of components.
+
+### 4. Testing — `__tests__/`
+
+Two things get tested: **components** (every `.tsx` that renders) and
+**business logic** (every exported function in `utils/`). Everything else —
+the state layer, configs, the request core — is persistence and wiring,
+covered through the components that use it.
+
+`common/` and `utils/` mirror the source tree file for file; `app/` groups
+by page, one file per page and subpage. Every fixture lives in
+`__tests__/mocks/`, never inline in a test.
+
+## The worked example
+
+`/example` is built against the public
+[Rick and Morty API](https://rickandmortyapi.com) and exists to show the
+structure, not a feature:
+
+- `/example` composes its `_components/` and renders a schema through a
+  section wrapped by a HOC.
+- `/example/[character]` is a subpage with its own `_components/`, rendering
+  one record it receives as props.
+
+On this branch both pages hold placeholder data, since there is no state
+layer to fetch it. Read the example alongside the rules: every rule has at
+least one concrete instance there, and CLAUDE.md lists its files for when a
+new project removes it.
+
+## Creating a microfrontend from the template
+
+1. Pick the branch whose state manager you want, create the new repository
+   from it, and add this repository as its `core` remote.
+2. Rename the project in `package.json`, and update `.env.example` /
+   `.env.local` with the new service's URLs.
+3. Update the project declarations in `CLAUDE.md` (content and
+   documentation language).
+4. Remove the worked example (CLAUDE.md lists its files) and add your real
+   entities following `.claude/rules/responsibility-layers.md`, one file per
+   layer.
+5. Verify with the full gate before the first commit.
+
+When the new project discovers something the rules didn't plan for, fix it
+here first, in the abstract, and pull it from `core`.
+
+## Development guide
+
+**Rules** (`.claude/rules/`) are the conditions every change satisfies:
+responsibility layers, folder structure, naming, state layer, styling and
+testing. They are what keeps code written by different people — or by
+Claude — speaking the same language. Read them whenever you doubt where
+something goes.
+
+If you have any doubt about how the template is structured or why a rule
+exists, **ask Claude** — it has the rules, the example and the reasoning
+behind each decision.
