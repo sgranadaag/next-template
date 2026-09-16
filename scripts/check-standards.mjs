@@ -67,6 +67,7 @@ const ALLOWLISTED_UNUSED = new Set([
   "jest",
   "jest-environment-jsdom",
   "ts-jest",
+  "ts-node",
   "next",
   "sass",
   "husky",

@@ -1,3 +1,5 @@
+import type { StyledProps } from "@shared/common/hocs/withBaseClass.types";
+
 export interface CharacterOrigin {
   name: string;
   url: string;
@@ -36,6 +38,25 @@ export interface CharacterListInfo {
 export interface CharacterListResponse {
   info: CharacterListInfo;
   results: Character[];
+}
+
+export interface DetailProps {
+  character: Character;
+}
+
+export interface ExampleHighlight {
+  title: string;
+  description: string;
+}
+
+export interface ExampleSchema {
+  title: string;
+  description: string;
+  highlights: ExampleHighlight[];
+}
+
+export interface IntroProps extends StyledProps {
+  schema: ExampleSchema;
 }
 
 export interface IExampleState {

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import "../styles/globals.scss";
 import { Providers } from "./providers";
+import { Layout } from "@common/layout/layout.component";
 
 export const metadata: Metadata = {
   title: "next-core",
@@ -13,7 +14,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body suppressHydrationWarning>
-        <Providers>{children}</Providers>
+        <Providers>
+          <Layout>{children}</Layout>
+        </Providers>
       </body>
     </html>
   );

@@ -1,7 +1,7 @@
 import { createSlice, isFulfilled, isPending, isRejected } from "@reduxjs/toolkit";
 import { GET_CHARACTERS, GET_CHARACTER_DETAIL } from "@actions/example.action";
 import type { IExampleState } from "@shared/example/example.types";
-import { SLICE_NAME } from "@constants/slices/example.constant";
+import { SLICE_NAME } from "@constants/example.constant";
 
 const initialState: IExampleState = {
   characters: [],
@@ -20,15 +20,12 @@ const exampleSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      // CASES
       .addCase(GET_CHARACTERS.fulfilled, (state, action) => {
         state.characters = action.payload;
       })
       .addCase(GET_CHARACTER_DETAIL.fulfilled, (state, action) => {
         state.selectedCharacter = action.payload;
       })
-
-      // MATCHERS
       .addMatcher(isPending, (state) => {
         state.loading = true;
         state.error = null;

@@ -1,4 +1,4 @@
-import { GET_CHARACTER_DETAIL_ACTION, GET_CHARACTERS_ACTION } from "@constants/slices/example.constant";
+import { GET_CHARACTER_DETAIL_ACTION, GET_CHARACTERS_ACTION } from "@constants/example.constant";
 import { request } from "@core/api.core";
 import { createAsyncThunk } from "@reduxjs/toolkit";
 
