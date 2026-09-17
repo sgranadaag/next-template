@@ -7,13 +7,6 @@ of it end to end. No business logic lives here: a real project is created
 from this repository, keeps it as its `core` git remote, and adds its own
 entities on top.
 
-The rules in `.claude/rules/` were rewritten after the first real project
-built on the template. That project uncovered responsibilities the original
-skeleton never planned for — every page owning its own sections, the two
-points where data is transformed, content living as data instead of inside
-components — and each lesson was brought back here in the abstract, so the
-next project starts from it instead of rediscovering it.
-
 ## Branches
 
 The same architecture is kept on parallel branches, one per state manager.
@@ -25,9 +18,8 @@ Only the state layer differs between them.
 | `stable/redux` | Redux Toolkit |
 | `stable/context` | React Context + `useReducer` |
 
-**This is `main`**: everything below exists except the state layer, and the
-example renders its structure with placeholder data. See
-`.claude/rules/state-layer.md` for the contract an implementation fills.
+**This is `main`.** Nothing fills the state layer here, so the example
+renders its structure with placeholder data.
 
 ## Stack
 
@@ -35,17 +27,17 @@ example renders its structure with placeholder data. See
 > version is pinned in `.nvmrc` — run `nvm use` to switch to it.
 
 - **Next.js (App Router)** + React + TypeScript (strict)
-- **State**: pluggable — none on this branch, Redux Toolkit on
-  `stable/redux`. Whatever fills it, a component reads through a selector
-  and writes through a named action
+- **State**: pluggable; none on this branch — whatever fills it, a component
+  reads through a selector and writes through a named action, per
+  `.claude/rules/state-layer.md`
 - **HTTP**: `src/core/api.core.ts` exports the single `request()` wrapper.
   It is the only place `fetch` is called; each backend service declares its
   `baseUrl` and endpoints in `config/api/<service>.config.ts`
 - **Two transformation points**: `selectors/` format what comes *from* a
   service into what a component renders; `adapters/` transform what a
   component holds into what the service expects
-- **Schemas as data**: the content a component renders — text and structure
-  — lives in `schemas/`, never inside the component
+- **Schemas as data**: the content a component renders — its text and its
+  structure — lives in `schemas/`, never inside the component
 - **Styling**: SCSS only, one partial per component or section, tokens in
   CSS custom properties
 - **Testing**: Jest + React Testing Library — components and utils, with
@@ -58,7 +50,7 @@ example renders its structure with placeholder data. See
 ```bash
 nvm use                      # Node 24, pinned in .nvmrc
 npm i
-cp .env.example .env.local   # point NEXT_PUBLIC_API_URL at your backend
+cp .env.example .env         # point NEXT_PUBLIC_API_URL at your backend
 npm run dev                  # http://localhost:3000
 ```
 
@@ -86,116 +78,175 @@ test suite.
 
 ## Folder structure and architecture
 
-The architecture is layered around the pages: `app/` is the entry point,
-and everything else exists to serve it. Files are organized by *what a file
-is*, not by the feature it belongs to:
+The architecture is layered around the pages: `app/` is the entry point, and
+everything else exists to serve it. Files are organized by *what a file is*,
+not by the feature it belongs to.
+
+The logic is divided into five groups, each with its own responsibility:
+
+1. **Presentation** — the React components that render information for the
+   user (`app/`, `common/`, `styles/`).
+2. **State and persistence** — everything HTTP, plus the application state
+   (`core/`, `config/`, `constants/`).
+3. **Transformers** — the boundary of the presentation layer: it decides the
+   shape of the data that comes in and goes out (`selectors/`, `adapters/`).
+4. **Business rules and content** — the rules and the data each
+   implementation needs (`schemas/`, `utils/`).
+5. **Testing** — proof that the components render and the helpers compute
+   (`__tests__/`).
+
+Which is exactly how `src/` is laid out:
 
 ```
 src/
-  app/          App Router routes only — page.tsx + its own _components/
-  common/       shared across routes: ui/, layout/, hooks/, hocs/
-  adapters/     component data -> what the service expects
-  config/api/   one config per backend service
-  constants/    fixed values that never change at runtime
-  core/         api.core.ts — the only place fetch is called
-  errors/       shared error classes (ApiError)
-  schemas/      the content a component renders: text and structure
-  selectors/    service data -> what the component renders (with the state layer)
-  styles/       SCSS: _variables, _mixins, _reset, common/, pages/
-  types/        mirrors the tree it describes
-  utils/        pure, stateless helpers
-  __tests__/    components and utils, plus every fixture in mocks/
+  app/            1 · presentation — routes only: page.tsx plus its own _components/
+  common/             shared across routes: ui/, layout/, hooks/, hocs/
+  styles/             SCSS: _variables, _mixins, _reset, common/, pages/
+
+  core/           2 · state and persistence — api.core.ts, the only place fetch is called
+  config/api/         one config per backend service
+  constants/          fixed values: action types, enums
+
+  adapters/       3 · transformers — component data -> what the service expects
+
+  schemas/        4 · business rules and content — what a component renders
+  utils/              pure, stateless helpers
+
+  __tests__/      5 · testing — components and utils, with every fixture in mocks/
+
+  types/          mirrors the tree it describes
+  errors/         shared error classes (ApiError)
 ```
 
-A branch with a state manager adds its own folders beside these —
-`actions/`, `slices/`, `store.ts` on `stable/redux` — and nothing else
-moves.
-
-The logic splits into four groups.
+The state layer is the only thing missing. A branch that wires one up adds
+its folders beside these — `actions/`, `slices/`, `store.ts` and
+`selectors/` on `stable/redux`; `context/`, `reducers/` and `selectors/` on
+`stable/context` — and nothing else moves.
 
 ### 1. Presentation — `app/`, `common/`, `styles/`
 
-Each folder under `app/` is a route. Its `page.tsx` reads the route params,
-owns the page's metadata, and composes the page out of **sections** kept in
-that route's private `_components/` folder. A subpage under it owns its
-sections the same way, in its own `_components/`. Only a section that needs
-hooks or state becomes a Client Component — never the whole page.
+For the presentation layer I follow the standard Next.js defines for routing
+— see the [Next.js App Router docs](https://nextjs.org/docs/app) — and
+structure it in a specific way, so that the code stays maintainable and
+scalable and each part keeps its responsibility apart from the rest.
 
-`common/` sits outside every route and holds what all of them share:
-presentational primitives in `common/ui/`, the app frame in `common/layout/`
-(layout, header, footer), plus reusable hooks and higher-order components.
-The pattern runs from specific to generic — `page → _components/ → common/`
-— and each level is composed of the one to its right. If a component could
-be used anywhere without being coupled to one implementation, it belongs in
-`common/`; if it exists to compose one page, it belongs in that route's
-`_components/`.
+Following that idea, every page has a **`_components/` folder** beside it.
+It holds the components that compose that page and are used only by it, and
+**every subpage follows the same structure**. That way, finding the
+components that belong to one part of the app — and changing them without
+complications — is mechanical.
 
-Every component has its stylesheet in `styles/`, which mirrors the same
-split, so finding one is mechanical.
+Pages and their components are specific, and coupled to one implementation.
+So there is a second layer for the opposite: **`common/`**, which holds every
+component, hook, HOC and layout shared by the whole app. Those are meant to
+be generic enough for any page to use, which is what keeps the whole
+application on one set of styles and behaviors.
 
-### 2. State and persistence — the state layer, `core/`, `config/`
+The pattern runs from most specific to most generic:
 
-This layer fetches data from the backend services and hands it to the
-application, using React's reactivity to update whatever reads it. A
-component triggers an **action** to change something and reads through the
-state layer to display it; the action calls `request()` with that service's
-config, and the state is updated with the response.
+```
+page  →  _components/  →  common/
+```
 
-The state layer stores payloads exactly as the service sent them. Shaping
-them is the next group's job — which is why swapping the state manager
-changes nothing else.
+Each level is composed of the level to its right.
 
-### 3. Transformations — `selectors/`, `adapters/`, `schemas/`, `utils/`
+**How do you decide which kind of component to create?**
 
-Data crosses the app twice, and each crossing has one owner. Both are called
-by the component that renders, so a component never reshapes anything
-itself:
+- If it could be used elsewhere in the app without coupling it to a specific
+  implementation — it belongs in `common/`.
+- If it is part of one page and exists to compose that page, it belongs in
+  that route's `_components/`.
+- If it is genuinely different, with its own behavior and its own URL, it
+  needs a new page.
 
-- **Selectors** are the read side: they take what the service left in state
-  and format it into what the component renders — picking fields, combining
-  them, deriving values.
-- **Adapters** are the write side: they take what the component holds — a
-  form, a selection — and transform it into the shape the persistence layer
-  expects.
-- **Schemas** hold the content a component renders, as data: its text and
-  its structure, with no JSX and no logic. That is what lets one component
-  serve many cases: what varies is the schema handed to it.
-- **Utils** are the pure functions that cut across all of it — parsers,
-  formatters, business rules extracted out of components.
+> All of these components are styled in the `styles/` layer, which mirrors
+> the same folder structure, so finding a component's stylesheet is
+> mechanical.
 
-### 4. Testing — `__tests__/`
+### 2. State and persistence — `core/`, `config/`
 
-Two things get tested: **components** (every `.tsx` that renders) and
-**business logic** (every exported function in `utils/`). Everything else —
-the state layer, configs, the request core — is persistence and wiring,
-covered through the components that use it.
+On this branch only the persistence half of the layer exists:
 
-`common/` and `utils/` mirror the source tree file for file; `app/` groups
-by page, one file per page and subpage. Every fixture lives in
+- **`core/`** — the request manager, the only place `fetch` is implemented.
+  You can replace it whenever you need to.
+- **`config/` and `constants/`** — the values a request is built from.
+
+**Storing that data and reacting to it is left to whoever uses the
+template.** Wire up the state manager you prefer, or start from
+`stable/redux` or `stable/context`, which already implement it.
+`app/providers.tsx` is a pass-through here — the one place an implementation
+wraps the tree — and `.claude/rules/state-layer.md` describes what it has to
+provide.
+
+### 3. Transformers — `selectors/`, `adapters/`
+
+This layer comes from needing somewhere to transform the data that goes into
+a component and the data that comes out of it. Think of it as the
+**boundary** that manages how data enters and leaves the presentation layer.
+
+- **Selectors** take what the state holds, turn it into something the
+  component understands, and the component renders or operates on it. They
+  arrive with the state layer, so this branch has none yet.
+- **Adapters** do the opposite: a component sends data back to a backend
+  that may expect a different shape, and the adapter is what produces it.
+
+Selectors are usually written inside the state implementation, but in this
+structure I keep them decoupled from it, because what they do is transform,
+not store. That is also what makes swapping the state manager cheap: only
+the folder that stores changes.
+
+### 4. Business rules and content — `schemas/`, `utils/`
+
+This project is not only a starting point for development: it is also meant
+to show *why* you should split your data this way. The presentation layer is
+built to hold components that are as dynamic as possible, whose
+responsibility is rendering data in a specific way — and nothing else.
+
+That leaves the business rules and the content, which is what these two
+folders are for:
+
+- **`schemas/`** hold the static data a component renders, and the structure
+  of it, so the same component can serve many cases.
+- **`utils/`** hold the shared operations any part of the app may need.
+
+The components then only render what they are handed, which keeps
+presentation and content apart. The nice part is what that does to growth:
+adding a case often means just adding a schema and registering it.
+
+### 5. Testing — `__tests__/`
+
+Testing is simpler at this point. There are two things to prove: that the
+components we built render — inputs, titles, sections — and that the utils
+compute what we expect. Everything else is persistence and wiring, covered
+through the components that use it.
+
+`common/` and `utils/` mirror the source tree file for file; `app/` groups by
+page, one file per page and subpage. Every fixture lives in
 `__tests__/mocks/`, never inline in a test.
 
 ## The worked example
 
-`/example` is built against the public
-[Rick and Morty API](https://rickandmortyapi.com) and exists to show the
-structure, not a feature:
+To show how the project is meant to be used, `/example` renders the
+structure end to end. The data it would read comes from the
+[Rick and Morty API](https://rickandmortyapi.com) on the branches with a
+state layer; here each page holds a placeholder instead, so everything
+around the data is complete and only its source is missing:
 
-- `/example` composes its `_components/` and renders a schema through a
-  section wrapped by a HOC.
-- `/example/[character]` is a subpage with its own `_components/`, rendering
-  one record it receives as props.
+| Route | What it shows |
+| --- | --- |
+| `/` | The entry point: `common/ui` components only, no state and no data |
+| `/example` | A page composed of its own `_components/` — `EXAMPLE_SCHEMA` rendered through a section wrapped in the `withBaseClass` HOC, plus the list it would map over (`const characters = [] as Character[]`) |
+| `/example/[character]` | A subpage with its own `_components/`: the record is a placeholder, handed to a presentational component |
 
-On this branch both pages hold placeholder data, since there is no state
-layer to fetch it. Read the example alongside the rules: every rule has at
-least one concrete instance there, and CLAUDE.md lists its files for when a
-new project removes it.
+Read it alongside the rules: every rule has at least one concrete instance
+there. CLAUDE.md lists its files for when a new project removes it.
 
 ## Creating a microfrontend from the template
 
 1. Pick the branch whose state manager you want, create the new repository
    from it, and add this repository as its `core` remote.
-2. Rename the project in `package.json`, and update `.env.example` /
-   `.env.local` with the new service's URLs.
+2. Rename the project in `package.json`, and update `.env.example` / `.env`
+   with the new service's URLs.
 3. Update the project declarations in `CLAUDE.md` (content and
    documentation language).
 4. Remove the worked example (CLAUDE.md lists its files) and add your real
