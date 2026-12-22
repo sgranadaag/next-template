@@ -1,6 +1,43 @@
+# Dependencies and build output (rebuilt inside the image)
 node_modules
 .next
-.git
-npm-debug.log
-.env*.local
 coverage
+
+# Git and git hooks
+.git
+.gitignore
+.husky
+
+# Environment files: only .env.prod is needed (copied as .env in the builder stage)
+.env*
+!.env.prod
+
+# Docker files
+Dockerfile*
+.dockerignore
+docker-compose*.yml
+compose*.yml
+
+# Tests
+src/__tests__
+**/*.test.ts
+**/*.test.tsx
+jest.config.ts
+jest.setup.ts
+
+# Lint, format and repo tooling (not used by next build)
+eslint.config.mjs
+.prettierrc
+.nvmrc
+scripts
+
+# Documentation and AI assistant config
+*.md
+.claude
+
+# Editor, OS and logs
+.vscode
+.idea
+.DS_Store
+npm-debug.log*
+*.log
